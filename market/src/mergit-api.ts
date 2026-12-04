@@ -14,6 +14,8 @@ export type PlanView = {
   tasks: { index: number; title: string; budget_usdc_units: string }[];
   attempts?: Attempt[];
   money_events?: MoneyEvent[];
+  pending_dispatches?: unknown[];
+  stuck_indexes?: number[];
 };
 export type Suggestions = {
   tasks: {

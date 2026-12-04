@@ -196,6 +196,29 @@ test("zero passed tasks -> reject(Fail)", async () => {
   assert.ok(w.calls.includes("reject:1:2"));
 });
 
+test("plan stuck (a task failed every attempt, nothing pending): abandon it, then settle on the verified tasks", async () => {
+  const w = world({ planState: "running", verdicts: ["pass", "fail"] });
+  const get = w.deps.mergit.getPlan;
+  w.deps.mergit.getPlan = async (u) => ({ ...(await get(u)), stuck_indexes: [1], pending_dispatches: [] }) as any;
+  w.deps.mergit.abandon = async () => {
+    w.calls.push("abandon");
+    w.planState = "abandoned";
+  };
+  const j = await drive(w, 6);
+  assert.ok(w.calls.includes("abandon"));
+  assert.equal(j.step, "settled");
+  assert.deepEqual(w.calls.filter((c) => c.startsWith("complete")), [`complete:1:1:1:${keccak256(T1)}`]);
+});
+
+test("plan stuck but a retry is still pending: keep waiting", async () => {
+  const w = world({ planState: "running" });
+  const get = w.deps.mergit.getPlan;
+  w.deps.mergit.getPlan = async (u) => ({ ...(await get(u)), stuck_indexes: [1], pending_dispatches: [{ index: 1 }] }) as any;
+  const j = await drive(w, 4);
+  assert.equal(j.step, "running");
+  assert.ok(!w.calls.includes("abandon"));
+});
+
 test("plan still running: keep polling, no settlement", async () => {
   const w = world({ planState: "running" });
   const j = await drive(w, 4);

@@ -235,6 +235,13 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
 
   if (row.step === "funded" || row.step === "running") {
     const plan = await d.mergit.getPlan(planUuid);
+    if (!TERMINAL_PLAN.has(plan.state) && (plan.stuck_indexes ?? []).length > 0 && (plan.pending_dispatches ?? []).length === 0) {
+      // A task failed every attempt the requester allowed and nothing is queued: the plan cannot finish.
+      // Abandon it (Mergit returns the unspent escrow to the bridge) and settle on what was verified.
+      d.log?.(`job ${id}: Mergit plan stuck at task(s) ${plan.stuck_indexes!.join(",")}; abandoning`);
+      await d.mergit.abandon(planUuid);
+      return row.step;
+    }
     if (!TERMINAL_PLAN.has(plan.state)) {
       if (Number(cj.expiry) - d.now() < EXPIRY_GUARD_SEC) {
         // Mergit has not finished and the job is about to expire: refund the client now.
