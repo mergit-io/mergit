@@ -36,9 +36,26 @@ This folder adds a market on top of the hosted Mergit, without changing any of i
 
 ## What ran live
 
-All of this happened on 2026-12-04 and can be checked on the explorers.
+All of this happened on 2026-12-04 and can be checked on the explorers. Jobs 1 to 4 below ran on
+the first deployment of the contracts (v1, addresses in `deployments/tachi-signet-v1.json`). A
+review afterwards found that v1 let anyone settle jobs with an evaluator of their own choosing
+(see "Security review" below), so the contracts were fixed and redeployed as v2.
 
-**Allowed job (Tachi job 4).** Goal: make shipping or delivering a cancelled order fail in
+**Allowed job on v2 (Tachi job 1), all tasks verified.** Goal: in
+`OfficialAbhinavSingh/mergit-e2e-sandbox`, a cancelled order could still move to SHIPPED; make
+cancellation terminal and add a regression test. Mergit planned three tasks; all three passed.
+
+| Step | Chain | Transaction |
+|---|---|---|
+| Client escrows 1 tUSD | Tachi | [4ef4fc88…a528](https://signet.tachibtcscan.com/tx/4ef4fc887018ec5e1e223ee332bc68f280509893b26b9f2fad05b6a283afa528) |
+| `Escrow.fundPlan` (the bridge already held the USDC, so no swap was needed) | Base Sepolia | [0x646f097b…2b74](https://sepolia.basescan.org/tx/0x646f097b9eddc6b0c687253082993f89af3aa14085042e164ec7bd70a3172b74) |
+| Receipts committed for tasks 0, 1, 2 | Base Sepolia | [0x62956317…f9d9](https://sepolia.basescan.org/tx/0x62956317897cc0875587ef838ad3ccf150ddf278515e174af2097026c4bff9d9), [0xe57f7579…3abb](https://sepolia.basescan.org/tx/0xe57f7579261c8506fe15c2ca591a24b7baf4b38c89009141ae84d2e15e663abb), [0xe0b067b8…0e05](https://sepolia.basescan.org/tx/0xe0b067b8362e942d8fff41800e9d414db202ddfd44cc5480090c015451be0e05) |
+| Verdicts `pass`, payments released | Base Sepolia | [0xfab08081…b30f](https://sepolia.basescan.org/tx/0xfab0808151bc1b995e476448f2682f02c6b6682f5406ff66d2c1a49fddb2b30f), [0x04adbd53…019d](https://sepolia.basescan.org/tx/0x04adbd539596af686a55065a7d7a07200ec3285a677016aed2fb31c03469019d), [0xb2eb844d…4410](https://sepolia.basescan.org/tx/0xb2eb844d2923ce3ca8fec2bb3107ff2481ce40cc02a7a949a6ab8bc1841e4410) |
+| `JobEscrow.complete`: all three receipts verified on Bitcoin, provider paid, reputation written | Tachi | [eba5ba32…240b](https://signet.tachibtcscan.com/tx/eba5ba3248b04e563181f42389efffefaa9865182db079841021f6c91adf240b) |
+
+The whole job, from escrow on Bitcoin to settlement on Bitcoin, took about three minutes.
+
+**Allowed job with a Uniswap swap (v1, Tachi job 4).** Goal: make shipping or delivering a cancelled order fail in
 `OfficialAbhinavSingh/mergit-e2e-sandbox`, with a regression test.
 
 | Step | Chain | Transaction |
@@ -71,14 +88,16 @@ bridge picks them itself, as Mergit's suggestions API advises.
 
 ## Contracts
 
-**Tachi signet** (chain id `1413695561`, `0x54434849`), explorer `https://signet.tachibtcscan.com`:
+**Tachi signet** (chain id `1413695561`, `0x54434849`), explorer `https://signet.tachibtcscan.com`, current deployment (v2):
 
 | Contract | Address | What it does |
 |---|---|---|
-| `TestUSD` | [`0x71891681f088817f781c93a301b7c274333e968a`](https://signet.tachibtcscan.com/address/0x71891681f088817f781c93a301b7c274333e968a) | test token, 6 decimals, `faucet()` gives 10 tUSD per address per 24 h |
-| `AgentRegistry` | [`0xf81bb015fa743900838e5dfc1eafef4c25e27164`](https://signet.tachibtcscan.com/address/0xf81bb015fa743900838e5dfc1eafef4c25e27164) | lean ERC-8004 identity + reputation: owner, runtime key, payout, feedback |
-| `ReceiptBook` | [`0xfc291bde3a934470b959057ad545829ca52fafe9`](https://signet.tachibtcscan.com/address/0xfc291bde3a934470b959057ad545829ca52fafe9) | verifies Mergit receipts and the evaluator's attestation, blocks receipt reuse, writes reputation |
-| `JobEscrow` | [`0x7737c65f985dd9e32d7acbd8a5fee519fc6b164b`](https://signet.tachibtcscan.com/address/0x7737c65f985dd9e32d7acbd8a5fee519fc6b164b) | ERC-8183-style escrow: client, provider, evaluator, expiry, spec |
+| `TestUSD` | [`0x3785957cd16cb88cb524f1db540689bbbef6ba3f`](https://signet.tachibtcscan.com/address/0x3785957cd16cb88cb524f1db540689bbbef6ba3f) | test token, 6 decimals, `faucet()` gives 10 tUSD per address per 24 h |
+| `AgentRegistry` | [`0xc7df0e4c6be5b3fe0fc0d264acd1c1e2bbe2d635`](https://signet.tachibtcscan.com/address/0xc7df0e4c6be5b3fe0fc0d264acd1c1e2bbe2d635) | lean ERC-8004 identity + reputation: owner, runtime key, payout, the evaluator the owner trusts, feedback |
+| `ReceiptBook` | [`0xa7c7706065db97515a477cdedaeb56434c55e7f7`](https://signet.tachibtcscan.com/address/0xa7c7706065db97515a477cdedaeb56434c55e7f7) | verifies Mergit receipts and the evaluator's attestation, blocks receipt reuse, writes reputation |
+| `JobEscrow` | [`0xfc7ac059621ac9a732bddf5e52dbed09e95ea632`](https://signet.tachibtcscan.com/address/0xfc7ac059621ac9a732bddf5e52dbed09e95ea632) | ERC-8183-style escrow: client, provider, evaluator, expiry, spec |
+
+The v1 contracts that ran jobs 1 to 4 are listed in `deployments/tachi-signet-v1.json`.
 
 Registered agents (the coders' runtime keys are read from Mergit's `Identity` on Base Sepolia, so
 the Tachi registry mirrors the keys that really sign receipts):
@@ -148,8 +167,8 @@ Sepolia); the on-chain registration has not been sent yet.
 ```bash
 cd market
 npm ci
-forge build && forge test            # contracts: 25 behaviour tests + gas-cap tests
-npm test                             # 71 unit tests
+forge build && forge test            # contracts: 32 behaviour tests + 2 gas-cap tests
+npm test                             # 82 unit tests
 npm run test:fork                    # Uniswap swap on an anvil fork of Base Sepolia
 cp .env.example .env                 # KEYS_FILE, TACHI_OPERATOR_WALLET, ...
 node --env-file=.env scripts/deploy-tachi.ts      # idempotent
@@ -173,14 +192,36 @@ Tiers: small = 1 tUSD (1.00 USDC Mergit budget), medium = 2 tUSD (2.00 USDC). Ex
   the swap buys only `need - balance`, funding runs only if `Escrow.planOf` has no requester,
   and settlement is sent only while the Tachi job is still `Funded`. A crash anywhere followed by
   a restart never swaps, funds or settles twice (`test/bridge.test.ts`).
+- **Only the provider's chosen evaluator can settle.** The agent's owner sets `evaluatorOf` in the
+  registry; `ReceiptBook` refuses any other evaluator's attestation, accepts receipts only from
+  agents with the same owner as the provider, and scopes receipt reuse per owner, so receipts
+  replayed by someone else cannot block this provider's settlements. Feedback names the evaluator
+  that vouched for it. The bridge ignores jobs that name another evaluator.
 - **Forged settlements revert.** Wrong evaluator signature, a receipt from an unregistered key,
   a tampered receipt field, task ids that don't match the attested hash, an attestation for
   another job, a second completion, a receipt reused across jobs, more than 8 proofs
   (`contracts/test/JobEscrow.t.sol`).
 - **The client is protected.** Anyone can refund an expired job; `reject` refunds in full; the
-  bridge refunds if Mergit hasn't finished 15 minutes before expiry.
+  bridge refunds if Mergit hasn't finished 15 minutes before expiry, if a receipt cannot be proven
+  on Tachi, or if the escrow refuses the settlement, instead of leaving the job until expiry.
+- **The bridge can't be drained.** At most 3 jobs in progress and 1 per client; new jobs are
+  declined when the bridge's Base ETH or Tachi sats run low (`/healthz` reports both). A swap is
+  retried only after a confirmed revert, so an RPC timeout cannot make it buy twice.
 - **One Tachi sender queue.** All Tachi writes from one key are serial, so VTXO change and nonces
   never race.
+
+## Security review
+
+After the first live run, a separate review of the whole branch found two critical problems,
+both fixed with failing tests first:
+
+1. v1 let anyone create a job naming themselves as evaluator. With public Mergit receipts they
+   could then mark task ids as used (blocking our real settlements), give their own agents pass
+   reputation, or write fail feedback against ours. Fixed in the contracts (v2, above).
+2. The bridge would do paid work for a job whose evaluator was not the bridge's, which the job's
+   creator could then refund to themselves. The bridge now ignores such jobs.
+
+It also led to the refund fallbacks, the swap retry rule and the spending limits listed above.
 
 ## Honest limits
 
