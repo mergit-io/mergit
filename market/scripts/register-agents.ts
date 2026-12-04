@@ -3,7 +3,7 @@
 // Tachi registry mirrors the keys that really sign Mergit receipts. Payout is the bridge (the
 // agents were already paid on Base). Idempotent by name.
 // Usage: node --env-file=.env scripts/register-agents.ts
-import { createPublicClient, http, encodeFunctionData, decodeEventLog, parseAbi } from "viem";
+import { createPublicClient, http, encodeFunctionData, decodeEventLog, decodeFunctionResult, parseAbi } from "viem";
 import type { Address, Hex } from "viem";
 import { baseSepolia } from "viem/chains";
 import { readDeployments, writeDeployments } from "../src/deployments.ts";
@@ -30,8 +30,7 @@ for (const [id, name] of [...byId].sort((a, b) => Number(a[0]) - Number(b[0]))) 
 for (const w of wanted) {
   if (d.agents[w.name]) {
     console.log(w.name, "already agent", d.agents[w.name].tachiAgentId);
-    continue;
-  }
+  } else {
   const ens = `${w.name}.mergit.eth`;
   const card = { type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1", name: w.name, ens, ...(w.baseAgentId ? { mergitBaseAgentId: w.baseAgentId } : {}) };
   const uri = `data:application/json,${JSON.stringify(card)}`;
@@ -44,4 +43,15 @@ for (const w of wanted) {
   d.agents[w.name] = { name: w.name, tachiAgentId, runtimeKey: w.runtimeKey, payout, baseAgentId: w.baseAgentId, tx: r.hash };
   writeDeployments(cfg.tachi.deploymentsFile, d);
   console.log(w.name, "=> Tachi agent", tachiAgentId, "runtimeKey", w.runtimeKey, `${cfg.tachi.explorer}/tx/${r.hash}`);
+  }
+}
+
+// The contractor's owner names the only evaluator whose attestations can settle its jobs.
+const contractorId = BigInt(d.agents["mergit-contractor"].tachiAgentId);
+const current = decodeFunctionResult({ abi, functionName: "evaluatorOf", data: await tachi.call(reg, encodeFunctionData({ abi, functionName: "evaluatorOf", args: [contractorId] }) as Hex) }) as Address;
+if (current.toLowerCase() !== cfg.keys.evaluator.address.toLowerCase()) {
+  const r = await tachi.send(reg, encodeFunctionData({ abi, functionName: "setEvaluator", args: [contractorId, cfg.keys.evaluator.address] }) as Hex);
+  console.log("setEvaluator(contractor, evaluator)", `${cfg.tachi.explorer}/tx/${r.hash}`);
+} else {
+  console.log("contractor evaluator already", current);
 }

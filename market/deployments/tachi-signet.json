@@ -5,25 +5,25 @@
   "deployer": "0x38d2a8cb4f8b3d6d81fd486d01f211f95b5f6ac5",
   "contracts": {
     "TestUSD": {
-      "address": "0x71891681f088817f781c93a301b7c274333e968a",
-      "tx": "978522a2c81e7e9f0f6411a972ebd2e44db679b5b3018774547d84ad710692b0"
+      "address": "0x3785957cd16cb88cb524f1db540689bbbef6ba3f",
+      "tx": "c0561c5997ea0cba2218690dd496628dd5c37475b597e56cf4e7ed945dc3ec4e"
     },
     "AgentRegistry": {
-      "address": "0xf81bb015fa743900838e5dfc1eafef4c25e27164",
-      "tx": "c38f1fa60cea613afa249ee02dcc7e96bbee5f9c5f5fd1bcf191f02f5dcbfe4b"
+      "address": "0xc7df0e4c6be5b3fe0fc0d264acd1c1e2bbe2d635",
+      "tx": "3b10b50ba437cccc5577136b726d37388582684f271296dc299520e497896a73"
     },
     "ReceiptBook": {
-      "address": "0xfc291bde3a934470b959057ad545829ca52fafe9",
-      "tx": "27545077e3dacf88c6ec448e74a6b4e8e69f9d00e5f86e81564871831524cb05"
+      "address": "0xa7c7706065db97515a477cdedaeb56434c55e7f7",
+      "tx": "1c96b70dfcd43239e333a6f210fc887d9b01dbae5585354f30b60a8d8e0f9c74"
     },
     "JobEscrow": {
-      "address": "0x7737c65f985dd9e32d7acbd8a5fee519fc6b164b",
-      "tx": "ee6ecd2d06b6d76fe742ae92a691cd426afe2708e2cb35bb3e25800448670082"
+      "address": "0xfc7ac059621ac9a732bddf5e52dbed09e95ea632",
+      "tx": "d8a30082fed85cd0df496fb085694e490e81d154e5f9a4e0b152ae4344bb5a6c"
     }
   },
   "wiring": {
-    "setFeedbackWriter": "48c9ff31acb6a077a72f13ad08b149dcb6534583d6ec0d5e95624e9506913fe7",
-    "setEscrow": "3e633555e2a12dc73fa11d121204a859a74b954aed3524f04fbcbbff6fefe0f1"
+    "setFeedbackWriter": "514b21e7202e72466250e8c31ff743a5b220d29eb56d6768471bc3d5382d01cf",
+    "setEscrow": "d38ce28f0feb080c4caf3f894eb1e8ddcc871bc9fb10b86582f9459207f5020d"
   },
   "agents": {
     "mergit-contractor": {
@@ -31,7 +31,7 @@
       "tachiAgentId": "1",
       "runtimeKey": "0x9B01b043Ea172010F97663eb89191d614c148664",
       "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
-      "tx": "3f911028ce2c1a236c28aba2864d9491110c8eee01e3140280450571e35e3ccc"
+      "tx": "313880bca81156eed67459a79a328d53acbb38e81cc7f886a3e186807e8ffccd"
     },
     "mergit-coder-0": {
       "name": "mergit-coder-0",
@@ -39,7 +39,7 @@
       "runtimeKey": "0xFb5FE5452830aC2265cFED7E966f6811752d451F",
       "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
       "baseAgentId": "1",
-      "tx": "a3490d530685642779c1d6c753c358ad4745b52a6769bbbb1d714b8a469f238c"
+      "tx": "d04cf031174cf6ac2bd8ca2d076b4af4e2a7025fdd3909af633879a45097005a"
     },
     "mergit-coder-1": {
       "name": "mergit-coder-1",
@@ -47,7 +47,7 @@
       "runtimeKey": "0xd89b1DBF4cbf532537372eCecb66Ec85A102f77f",
       "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
       "baseAgentId": "2",
-      "tx": "ca6fb7d0fdad67a6f7ef56ecbc5569652806dc513b5baddb38a3d63f59a5f63b"
+      "tx": "178ede2f49341094579c71d6507d03c77bf652d34c98e94dc0647f010867f6a5"
     },
     "mergit-coder-2": {
       "name": "mergit-coder-2",
@@ -55,7 +55,7 @@
       "runtimeKey": "0x35F21Fc8316b18291C82D17EF9432Eb16BB937B4",
       "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
       "baseAgentId": "3",
-      "tx": "43d343c9d4c658a5b75ad70b803d6b6d3cf42316a81b328b90cfb378a539a12b"
+      "tx": "2c643d0f76965fafe09d3928adfdc9bcdbf9d11741a2f21c69babfd22abfbc43"
     }
   }
 }

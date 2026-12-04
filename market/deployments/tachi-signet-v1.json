@@ -1,0 +1,61 @@
+{
+  "network": "tachi-signet",
+  "chainId": 1413695561,
+  "explorer": "https://signet.tachibtcscan.com",
+  "deployer": "0x38d2a8cb4f8b3d6d81fd486d01f211f95b5f6ac5",
+  "contracts": {
+    "TestUSD": {
+      "address": "0x71891681f088817f781c93a301b7c274333e968a",
+      "tx": "978522a2c81e7e9f0f6411a972ebd2e44db679b5b3018774547d84ad710692b0"
+    },
+    "AgentRegistry": {
+      "address": "0xf81bb015fa743900838e5dfc1eafef4c25e27164",
+      "tx": "c38f1fa60cea613afa249ee02dcc7e96bbee5f9c5f5fd1bcf191f02f5dcbfe4b"
+    },
+    "ReceiptBook": {
+      "address": "0xfc291bde3a934470b959057ad545829ca52fafe9",
+      "tx": "27545077e3dacf88c6ec448e74a6b4e8e69f9d00e5f86e81564871831524cb05"
+    },
+    "JobEscrow": {
+      "address": "0x7737c65f985dd9e32d7acbd8a5fee519fc6b164b",
+      "tx": "ee6ecd2d06b6d76fe742ae92a691cd426afe2708e2cb35bb3e25800448670082"
+    }
+  },
+  "wiring": {
+    "setFeedbackWriter": "48c9ff31acb6a077a72f13ad08b149dcb6534583d6ec0d5e95624e9506913fe7",
+    "setEscrow": "3e633555e2a12dc73fa11d121204a859a74b954aed3524f04fbcbbff6fefe0f1"
+  },
+  "agents": {
+    "mergit-contractor": {
+      "name": "mergit-contractor",
+      "tachiAgentId": "1",
+      "runtimeKey": "0x9B01b043Ea172010F97663eb89191d614c148664",
+      "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
+      "tx": "3f911028ce2c1a236c28aba2864d9491110c8eee01e3140280450571e35e3ccc"
+    },
+    "mergit-coder-0": {
+      "name": "mergit-coder-0",
+      "tachiAgentId": "2",
+      "runtimeKey": "0xFb5FE5452830aC2265cFED7E966f6811752d451F",
+      "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
+      "baseAgentId": "1",
+      "tx": "a3490d530685642779c1d6c753c358ad4745b52a6769bbbb1d714b8a469f238c"
+    },
+    "mergit-coder-1": {
+      "name": "mergit-coder-1",
+      "tachiAgentId": "3",
+      "runtimeKey": "0xd89b1DBF4cbf532537372eCecb66Ec85A102f77f",
+      "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
+      "baseAgentId": "2",
+      "tx": "ca6fb7d0fdad67a6f7ef56ecbc5569652806dc513b5baddb38a3d63f59a5f63b"
+    },
+    "mergit-coder-2": {
+      "name": "mergit-coder-2",
+      "tachiAgentId": "4",
+      "runtimeKey": "0x35F21Fc8316b18291C82D17EF9432Eb16BB937B4",
+      "payout": "0x9B01b043Ea172010F97663eb89191d614c148664",
+      "baseAgentId": "3",
+      "tx": "43d343c9d4c658a5b75ad70b803d6b6d3cf42316a81b328b90cfb378a539a12b"
+    }
+  }
+}

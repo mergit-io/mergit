@@ -46,15 +46,22 @@ test("complete: signs the attestation as the evaluator and ABI-encodes the proof
   assert.deepEqual(decoded, [proof]);
 });
 
-const live = process.env.TACHI_LIVE === "1";
-test("live Tachi: ReceiptBook accepts our TS-signed attestation and refuses a wrong key", { skip: !live && "set TACHI_LIVE=1" }, async () => {
+const live = process.env.TACHI_LIVE === "1" && !!process.env.KEYS_FILE;
+test("live Tachi: ReceiptBook accepts the contractor's registered evaluator and refuses any other", { skip: !live && "set TACHI_LIVE=1 and KEYS_FILE" }, async () => {
+  const { loadConfig } = await import("../src/config.ts");
+  const cfg = loadConfig();
   const d = JSON.parse(readFileSync(new URL("../deployments/tachi-signet.json", import.meta.url), "utf8"));
   const tachi = createTachiChain({ client: new TachiClient({ baseUrl: "https://rpc-signet.tachibtc.com" }), key: keyFromPrivate(generatePrivateKey()) });
   const esc = d.contracts.JobEscrow.address;
   const book = d.contracts.ReceiptBook.address;
-  const evaluator = privateKeyToAccount(evalPk).address;
-  const good = await signAttestation(evalPk, 1413695561, esc, att);
-  await tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [evaluator, 1n, att, good] }));
-  const bad = await signAttestation(generatePrivateKey(), 1413695561, esc, att);
-  await assert.rejects(tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [evaluator, 1n, att, bad] })));
+  const contractor = BigInt(d.agents["mergit-contractor"].tachiAgentId);
+  const ours = cfg.keys.evaluator;
+  const good = await signAttestation(ours.privateKey(), 1413695561, esc, att);
+  await tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [ours.address, contractor, att, good] }));
+  // a valid signature from an evaluator the contractor did not choose
+  const otherPk = generatePrivateKey();
+  const other = await signAttestation(otherPk, 1413695561, esc, att);
+  await assert.rejects(tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [privateKeyToAccount(otherPk).address, contractor, att, other] })));
+  // our evaluator's address with someone else's signature
+  await assert.rejects(tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [ours.address, contractor, att, other] })));
 });
