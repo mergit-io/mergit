@@ -56,14 +56,18 @@ export function keyFromPrivate(priv: Hex | Uint8Array): TachiKey {
   return Object.freeze({ pubKeyHex, address, sign: (h: Uint8Array) => schnorr.sign(h, sk), toJSON: () => ({ address }) });
 }
 
-/** The Tachi operator: BIP-84 receive key 0 of the signet wallet that owns the vault's VTXOs. */
-export async function loadOperatorKey(walletFile: string): Promise<TachiKey> {
+/** The Tachi operator's secp256k1 private key: BIP-84 receive key 0 of the signet wallet that owns the vault's VTXOs. */
+export async function loadOperatorPrivateKey(walletFile: string): Promise<Hex> {
   const { mnemonic } = JSON.parse(readFileSync(walletFile, "utf8"));
   const wa = await import("@tachibtc/taurus-wallet-aggregator");
   const ks = wa.Keystore.fromMnemonic(mnemonic, "", wa.getNetwork("signet"), "p2wpkh", 0);
   const node = ks.signerFor(false, 0);
   if (!node.privateKey) throw new Error("operator key has no private key");
-  return keyFromPrivate(new Uint8Array(node.privateKey));
+  return `0x${bytesToHex(new Uint8Array(node.privateKey))}`;
+}
+
+export async function loadOperatorKey(walletFile: string): Promise<TachiKey> {
+  return keyFromPrivate(await loadOperatorPrivateKey(walletFile));
 }
 
 type Client = Pick<TachiClient, "evmCall" | "getEvmNonce" | "sendEvmTx" | "getEvmReceipt" | "getAddressVtxos">;
