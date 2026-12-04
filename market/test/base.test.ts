@@ -17,6 +17,9 @@ function fakes(state: { usdc: bigint; allowance: bigint; requester?: string; quo
       if (functionName === "planOf") return [state.requester ?? "0x0000000000000000000000000000000000000000", 0, 0n, false];
       throw new Error("unexpected read " + functionName + args);
     },
+    async getBalance() {
+      return 123n;
+    },
     async waitForTransactionReceipt() {
       return { status: "success" };
     },
@@ -74,6 +77,10 @@ test("fundPlan approves exactly the amount when allowance is short", async () =>
   await f.base.fundPlan(PLAN, 500_000n);
   assert.deepEqual(f.writes.map((w) => w.functionName), ["approve", "fundPlan"]);
   assert.deepEqual(f.writes[0].args, [ESCROW, 500_000n]);
+});
+
+test("ethBalance reads the bridge's Base ETH", async () => {
+  assert.equal(await fakes({ usdc: 0n, allowance: 0n }).base.ethBalance(), 123n);
 });
 
 test("planFunded reads Escrow.planOf requester", async () => {

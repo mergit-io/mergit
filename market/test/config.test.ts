@@ -54,6 +54,9 @@ test("defaults equal the Global Constraints", () => {
   assert.equal(c.jobs.maxExpirySec, 72 * 3600);
   assert.equal(c.jobs.faucetAmount, 10_000_000n);
   assert.equal(c.jobs.minSats, 5000n);
+  assert.equal(c.jobs.maxActive, 3);
+  assert.equal(c.jobs.maxActivePerClient, 1);
+  assert.equal(c.jobs.minBaseWei, 300_000_000_000_000n);
   assert.equal(c.mergit.api, "https://api.mergit.site");
   assert.equal(c.mergit.category, "bug-fix");
   assert.equal(c.escrowChain, "tachi");

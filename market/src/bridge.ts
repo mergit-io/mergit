@@ -35,6 +35,13 @@ export type EscrowPort = {
 export type BridgeDeps = {
   now: () => number;
   contractorId: bigint;
+  /** the only evaluator the bridge can sign for; jobs naming another are ignored */
+  evaluator: string;
+  maxActiveJobs: number;
+  maxActivePerClient: number;
+  /** decline new jobs when the bridge's Base ETH is below this (about one swap + gas) */
+  minBaseWei: bigint;
+  sleep: (ms: number) => Promise<void>;
   tiers: Record<string, Tier>;
   minSats: bigint;
   minRemainingSec: number;
@@ -43,6 +50,7 @@ export type BridgeDeps = {
   escrow: EscrowPort;
   mergit: Pick<MergitClient, "createPlan" | "suggestions" | "approve" | "getPlan"> & { abandon(uuid: string): Promise<unknown> };
   base: {
+    ethBalance(): Promise<bigint>;
     ensureUsdc(need: bigint): Promise<{ swapped: bigint; txHash?: string }>;
     fundPlan(planId: Hex, amount: bigint): Promise<string>;
     planFunded(planId: Hex): Promise<boolean>;
@@ -96,6 +104,9 @@ async function scan(d: BridgeDeps) {
     if (d.store.job(id)) continue;
     const j = await d.escrow.getJob(id);
     if (j.providerAgentId !== d.contractorId) continue;
+    // A job naming another evaluator can only be settled by that evaluator: doing the work would be free
+    // labour for whoever holds that key (they could reject it and take the refund). Leave it alone.
+    if (String(j.evaluator).toLowerCase() !== d.evaluator.toLowerCase()) continue;
     let tier = "?";
     const spec = await d.escrow.specOf(id);
     try {
@@ -170,6 +181,12 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
     if (Number(cj.expiry) - d.now() < d.minRemainingSec) return decline(`less than ${d.minRemainingSec / 3600}h left before expiry`);
     const sats = await d.escrow.satsBalance();
     if (sats < d.minSats) return decline(`bridge has ${sats} sats on Tachi, below ${d.minSats}`);
+    const wei = await d.base.ethBalance();
+    if (wei < d.minBaseWei) return decline(`bridge Base ETH ${wei} wei is below ${d.minBaseWei}`);
+    const working = d.store.activeJobs().filter((j) => j.tachiJobId !== id && j.step !== "seen");
+    if (working.length >= d.maxActiveJobs) return decline(`bridge is busy (${working.length} jobs in progress)`);
+    if (working.filter((j) => j.client.toLowerCase() === row.client.toLowerCase()).length >= d.maxActivePerClient)
+      return decline("this client already has a job in progress");
 
     let plan;
     try {
@@ -209,6 +226,9 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
 
   if (row.step === "planned") {
     if (!(await d.base.planFunded(planId))) {
+      // Fund only a plan Mergit still holds as approved (not closed or abandoned since).
+      const state = (await d.mergit.getPlan(planUuid)).state;
+      if (state !== "approved") return decline(`Mergit plan is ${state}, not approved; nothing to fund`, planId);
       const need = row.budgetUnits!;
       let swap: { swapped: bigint; txHash?: string } | undefined;
       let lastErr: unknown;
@@ -216,8 +236,12 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
         try {
           swap = await d.base.ensureUsdc(need); // fresh quote each try; only the shortfall
         } catch (e) {
+          // Retry only a confirmed revert. Anything else (an RPC timeout while the swap may still be
+          // pending) goes to the next tick, which re-reads the USDC balance first.
+          if ((e as Error).name !== "SwapReverted") throw e;
           lastErr = e;
-          d.log?.(`job ${id}: swap try ${i + 1} failed: ${(e as Error).message.slice(0, 200)}`);
+          d.log?.(`job ${id}: swap try ${i + 1} reverted: ${(e as Error).message.slice(0, 200)}`);
+          if (i + 1 < SWAP_TRIES) await d.sleep(3000);
         }
       }
       if (!swap) {
@@ -244,8 +268,11 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
     }
     if (!TERMINAL_PLAN.has(plan.state)) {
       if (Number(cj.expiry) - d.now() < EXPIRY_GUARD_SEC) {
-        // Mergit has not finished and the job is about to expire: refund the client now.
-        return send("reject", { jobId: id, verdict: VERDICT.Fail, planId, tasksHash: zeroHash, baseTxHash: zeroHash });
+        // Mergit has not finished and the job is about to expire: stop the plan (so no more of the
+        // bridge's escrow is spent) and refund the client. A timeout is not the provider's verdict.
+        await d.mergit.abandon(planUuid).catch(() => undefined);
+        d.store.setStep(id, row.step, { lastError: "declined: Mergit did not finish before the job's expiry" });
+        return send("reject", { jobId: id, verdict: VERDICT.Declined, planId, tasksHash: zeroHash, baseTxHash: zeroHash });
       }
       if (row.step !== "running" && plan.state === "running") d.store.setStep(id, "running", {});
       return plan.state === "running" ? "running" : row.step;
@@ -271,10 +298,25 @@ async function settle(
   const ev = plan.money_events ?? [];
   const verdicts = ev.filter((e) => e.type === "verdict.recorded");
   const passed = verdicts.filter((e) => e.payload?.verdict === "pass");
+  const refund = (reason: string) => {
+    d.log?.(`job ${id}: refunding: ${reason}`);
+    d.store.setStep(id, row.step, { lastError: `declined: ${reason}` });
+    return send("reject", { jobId: id, verdict: VERDICT.Declined, planId, tasksHash: zeroHash, baseTxHash: zeroHash });
+  };
   if (passed.length === 0) {
+    // A validator verdict of fail is the provider's outcome; a plan that ended with no verdict at all is not.
+    if (verdicts.length === 0) return refund("Mergit recorded no verdict");
     return send("reject", { jobId: id, verdict: VERDICT.Fail, planId, tasksHash: zeroHash, baseTxHash: asBytes32(verdicts[0]?.tx) });
   }
-  const proofs = (await d.proofs(plan)).slice(0, 8);
+  if (Number((await d.escrow.getJob(id)).expiry) - d.now() < EXPIRY_GUARD_SEC) return refund("settlement did not land before the job's expiry");
+  let proofs: ReceiptProof[];
+  try {
+    proofs = (await d.proofs(plan)).slice(0, 8);
+  } catch (e) {
+    if ((e as Error).name === "PermanentProofError") return refund((e as Error).message.slice(0, 200));
+    throw e; // transient (RPC): retry next tick
+  }
+  if (proofs.length === 0) return refund("no Mergit receipt could be proven");
   const released = ev.find((e) => e.type === "task.released" && e.tx);
   const att: Attestation = {
     jobId: id,
@@ -284,16 +326,26 @@ async function settle(
     baseTxHash: asBytes32(released?.tx ?? passed[0].tx),
   };
   const total = plan.tasks?.length || proofs.length;
-  return send("complete", att, proofs, `pass: ${proofs.length}/${total} tasks verified`);
+  try {
+    return await send("complete", att, proofs, `pass: ${proofs.length}/${total} tasks verified`);
+  } catch (e) {
+    // The escrow simulated the settlement and refused it (e.g. ReceiptReused, BadReceiptSig): that will
+    // not change by retrying, so refund the client now instead of waiting for expiry.
+    if ((e as Error).name === "TachiReverted") return refund(`settlement refused on Tachi: ${(e as Error).message.slice(0, 200)}`);
+    throw e;
+  }
 }
 
-export async function health(d: Pick<BridgeDeps, "escrow" | "minSats" | "store">) {
+export async function health(d: Pick<BridgeDeps, "escrow" | "minSats" | "store" | "base" | "minBaseWei">) {
   const sats = await d.escrow.satsBalance();
+  const wei = await d.base.ethBalance();
   const jobs = d.store.allJobs();
   return {
-    status: sats < d.minSats ? "degraded" : "ok",
+    status: sats < d.minSats || wei < d.minBaseWei ? "degraded" : "ok",
     sats: sats.toString(),
     minSats: d.minSats.toString(),
+    baseEthWei: wei.toString(),
+    minBaseWei: d.minBaseWei.toString(),
     jobs: jobs.length,
     active: jobs.filter((j) => !d.store.isTerminal(j.step)).length,
   };

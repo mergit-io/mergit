@@ -48,12 +48,17 @@ test("receiptProofs: passed tasks only, checked against Base runtime key, mapped
 
 test("receiptProofs refuses a receipt that doesn't recover to the agent's runtime key", async () => {
   const deps = { getTxInput: async () => commitData() as `0x${string}`, runtimeKeyOf: async () => "0x000000000000000000000000000000000000dEaD", tachiAgentId: () => 3n };
-  await assert.rejects(receiptProofs(plan() as any, deps), /does not recover/);
+  await assert.rejects(receiptProofs(plan() as any, deps), (e: Error) => /does not recover/.test(e.message) && e.name === "PermanentProofError");
 });
 
 test("receiptProofs refuses a commit tx for a different task", async () => {
   const deps = { getTxInput: async () => commitData(("0x" + "99".repeat(32)) as any) as `0x${string}`, runtimeKeyOf: async () => fx.signer, tachiAgentId: () => 3n };
-  await assert.rejects(receiptProofs(plan() as any, deps), /different task/);
+  await assert.rejects(receiptProofs(plan() as any, deps), (e: Error) => /different task/.test(e.message) && e.name === "PermanentProofError");
+});
+
+test("receiptProofs: an agent not registered on Tachi is a permanent error", async () => {
+  const deps = { getTxInput: async () => commitData() as `0x${string}`, runtimeKeyOf: async () => fx.signer, tachiAgentId: () => undefined };
+  await assert.rejects(receiptProofs(plan() as any, deps), (e: Error) => e.name === "PermanentProofError");
 });
 
 test("tasksHash = keccak256(concat(taskIds))", () => {

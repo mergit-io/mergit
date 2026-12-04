@@ -107,6 +107,10 @@ test("verifyHire failure reasons", async () => {
   const { reader, operator } = await fixture();
   const r = await resolveAgent(NAME, reader, { now: NOW, nameChainId: SEPOLIA });
   assert.deepEqual(await verifyHire(NAME, r, { chainId: 1, token: TUSD }, registryOk(operator)), { ok: false, reason: "chain_not_preferred" });
+  // listed in payment-preference, but not what the Tachi escrow takes
+  assert.deepEqual(await verifyHire(NAME, r, { chainId: 84532, token: USDC }, registryOk(operator)), { ok: false, reason: "chain_not_preferred" });
+  // names compare case-insensitively
+  assert.deepEqual(await verifyHire(NAME, r, { chainId: 1413695561, token: TUSD }, registryOk(operator, 'data:application/json,{"ens":"Mergit-Contractor.mergit.eth"}')), { ok: true });
   assert.deepEqual(await verifyHire(NAME, r, { chainId: 1413695561, token: TUSD }, registryOk("0x000000000000000000000000000000000000dEaD")), { ok: false, reason: "account_not_owned_by_name" });
   assert.deepEqual(await verifyHire(NAME, r, { chainId: 1413695561, token: TUSD }, registryOk(operator, 'data:application/json,{"ens":"evil.eth"}')), { ok: false, reason: "registry_mismatch" });
 

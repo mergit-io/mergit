@@ -25,6 +25,14 @@ export const receiptRegistryAbi = parseAbi([
   "function commit(bytes32 taskId, uint256 agentId, bytes32 root, bytes32 terminalHash, bytes32 bodyHash, uint256 costMicros, bytes signature)",
 ]);
 
+/** A receipt that can never be proven on Tachi as it stands (retrying won't help). */
+export class PermanentProofError extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = "PermanentProofError";
+  }
+}
+
 export type ReceiptProof = { agentId: bigint; taskId: Hex; root: Hex; terminalHash: Hex; bodyHash: Hex; costMicros: bigint; sig: Hex };
 
 export async function decodeCommit(input: Hex) {
@@ -57,11 +65,11 @@ export async function receiptProofs(plan: PlanView, d: ReceiptDeps): Promise<Rec
   const out: ReceiptProof[] = [];
   for (const e of commits) {
     const c = await decodeCommit(await d.getTxInput(e.tx as Hex));
-    if (c.taskId.toLowerCase() !== e.task_id!.toLowerCase()) throw new Error(`commit tx ${e.tx} is for a different task (${c.taskId})`);
+    if (c.taskId.toLowerCase() !== e.task_id!.toLowerCase()) throw new PermanentProofError(`commit tx ${e.tx} is for a different task (${c.taskId})`);
     const key = await d.runtimeKeyOf(c.agentId);
-    if (c.signer.toLowerCase() !== key.toLowerCase()) throw new Error(`receipt for ${c.taskId} does not recover to agent ${c.agentId}'s runtime key`);
+    if (c.signer.toLowerCase() !== key.toLowerCase()) throw new PermanentProofError(`receipt for ${c.taskId} does not recover to agent ${c.agentId}'s runtime key`);
     const tachiId = d.tachiAgentId(c.agentId);
-    if (tachiId === undefined) throw new Error(`Mergit agent ${c.agentId} is not registered on Tachi`);
+    if (tachiId === undefined) throw new PermanentProofError(`Mergit agent ${c.agentId} is not registered on Tachi`);
     out.push({ agentId: tachiId, taskId: c.taskId, root: c.root, terminalHash: c.terminalHash, bodyHash: c.bodyHash, costMicros: c.costMicros, sig: c.sig });
   }
   return out;

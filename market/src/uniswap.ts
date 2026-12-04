@@ -8,6 +8,7 @@
 //  - v4-periphery Actions.sol: SWAP_EXACT_OUT_SINGLE 0x08, SETTLE_ALL 0x0c, TAKE_ALL 0x0f
 //  - universal-router Commands.sol: V4_SWAP 0x10, SWEEP 0x04
 import { encodeAbiParameters, encodeFunctionData, parseAbi, parseAbiParameters, zeroAddress, concatHex } from "viem";
+import { BaseError } from "viem";
 import type { Address, Hex, PublicClient, WalletClient } from "viem";
 import type { Config } from "./config.ts";
 
@@ -20,6 +21,16 @@ export const TIERS = [
 ] as const;
 
 export type Quote = { fee: number; tickSpacing: number; amountIn: bigint };
+
+/** The swap reverted, on chain or in the pre-send simulation: safe to retry with a fresh quote. */
+export class SwapReverted extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = "SwapReverted";
+  }
+}
+const isRevert = (e: unknown) =>
+  e instanceof BaseError && !!e.walk((x) => (x as Error).name === "ExecutionRevertedError" || (x as Error).name === "ContractFunctionRevertedError");
 
 const POOL_KEY = "(address currency0,address currency1,uint24 fee,int24 tickSpacing,address hooks)";
 const quoterAbi = parseAbi([
@@ -74,16 +85,22 @@ export function createUniswap(d: UniswapDeps) {
     /** Cheapest ETH input across fee tiers 500/3000/10000 for exactly `usdcOut` USDC. */
     async quoteExactOut(usdcOut: bigint): Promise<Quote> {
       const qs = await quoteAll(usdcOut);
-      if (qs.length === 0) throw new Error(`no Uniswap v4 ETH/USDC pool can provide ${usdcOut} USDC units`);
+      if (qs.length === 0) throw new SwapReverted(`no Uniswap v4 ETH/USDC pool can provide ${usdcOut} USDC units`);
       return qs.reduce((m, q) => (q.amountIn < m.amountIn ? q : m));
     },
     /** Swap ETH for exactly `usdcOut` USDC, spending at most `maxIn` wei; leftover ETH is swept back. */
     async swapExactOutEthToUsdc(usdcOut: bigint, maxIn: bigint, deadline: bigint, tier: { fee: number; tickSpacing: number }) {
       const { commands, inputs } = encodeExactOutEthToUsdc(usdc, tier, usdcOut, maxIn, d.account);
       const data = encodeFunctionData({ abi: routerAbi, functionName: "execute", args: [commands, inputs, deadline] });
-      const txHash = await d.wallet.sendTransaction({ account: d.wallet.account ?? d.account, chain: d.wallet.chain, to: d.cfg.uniswap.universalRouter, data, value: maxIn });
+      let txHash: Hex;
+      try {
+        txHash = await d.wallet.sendTransaction({ account: d.wallet.account ?? d.account, chain: d.wallet.chain, to: d.cfg.uniswap.universalRouter, data, value: maxIn });
+      } catch (e) {
+        if (isRevert(e)) throw new SwapReverted(`Uniswap swap would revert: ${(e as BaseError).shortMessage}`);
+        throw e;
+      }
       const rc = await d.public.waitForTransactionReceipt({ hash: txHash });
-      if (rc.status !== "success") throw new Error(`Uniswap swap reverted: ${txHash}`);
+      if (rc.status !== "success") throw new SwapReverted(`Uniswap swap reverted: ${txHash}`);
       return { txHash, amountIn: maxIn };
     },
   };

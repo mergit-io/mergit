@@ -54,7 +54,7 @@ test("live Tachi: ReceiptBook accepts our TS-signed attestation and refuses a wr
   const book = d.contracts.ReceiptBook.address;
   const evaluator = privateKeyToAccount(evalPk).address;
   const good = await signAttestation(evalPk, 1413695561, esc, att);
-  await tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [evaluator, att, good] }));
+  await tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [evaluator, 1n, att, good] }));
   const bad = await signAttestation(generatePrivateKey(), 1413695561, esc, att);
-  await assert.rejects(tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [evaluator, att, bad] })));
+  await assert.rejects(tachi.call(book, encodeFunctionData({ abi: bookAbi, functionName: "checkAttestation", args: [evaluator, 1n, att, bad] })));
 });

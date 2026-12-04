@@ -84,6 +84,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       minRemainingSec: 4 * 3600,
       faucetAmount: 10_000_000n,
       minSats: 5000n,
+      maxActive: 3,
+      maxActivePerClient: 1,
+      minBaseWei: 300_000_000_000_000n, // 0.0003 ETH: about one medium job's swap plus gas
       pollMs: 20_000,
     },
     storePath: env.STORE_PATH ?? "data/jobs.sqlite",

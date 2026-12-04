@@ -42,6 +42,11 @@ export async function buildDeps() {
   const deps: BridgeDeps = {
     now: () => Math.floor(Date.now() / 1000),
     contractorId: BigInt(d.agents["mergit-contractor"].tachiAgentId),
+    evaluator: cfg.keys.evaluator.address,
+    maxActiveJobs: cfg.jobs.maxActive,
+    maxActivePerClient: cfg.jobs.maxActivePerClient,
+    minBaseWei: cfg.jobs.minBaseWei,
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     tiers: cfg.tiers,
     minSats: cfg.jobs.minSats,
     minRemainingSec: cfg.jobs.minRemainingSec,

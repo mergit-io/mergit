@@ -17,7 +17,7 @@ export const escrowAbi = parseAbi([
   "function claimExpired(uint256 jobId)",
 ]);
 export const bookAbi = parseAbi([
-  "function checkAttestation(address evaluator, (uint256 jobId, uint8 verdict, bytes32 planId, bytes32 tasksHash, bytes32 baseTxHash) a, bytes sig) view",
+  "function checkAttestation(address evaluator, uint256 providerAgentId, (uint256 jobId, uint8 verdict, bytes32 planId, bytes32 tasksHash, bytes32 baseTxHash) a, bytes sig) view",
 ]);
 export const ATTESTATION_TYPES = {
   Attestation: [

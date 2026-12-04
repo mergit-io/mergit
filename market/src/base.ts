@@ -16,7 +16,7 @@ export const escrowAbi = parseAbi([
 ]);
 
 export type BaseDeps = {
-  public: Pick<PublicClient, "readContract" | "waitForTransactionReceipt">;
+  public: Pick<PublicClient, "readContract" | "waitForTransactionReceipt" | "getBalance">;
   wallet: Pick<WalletClient, "writeContract"> & { chain?: WalletClient["chain"]; account?: WalletClient["account"] };
   account: Address;
   escrow: Address;
@@ -37,6 +37,7 @@ export function createBase(d: BaseDeps) {
 
   return {
     usdcBalance,
+    ethBalance: () => d.public.getBalance({ address: d.account }),
     /** Make sure the bridge holds `need` USDC: swap only the shortfall, maxIn = quote * (1 + slippage). */
     async ensureUsdc(need: bigint): Promise<{ swapped: bigint; txHash?: Hex; amountIn?: bigint }> {
       const bal = await usdcBalance();

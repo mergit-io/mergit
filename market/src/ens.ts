@@ -192,13 +192,15 @@ export type HireCheck = { ok: true } | { ok: false; reason: "chain_not_preferred
 export async function verifyHire(name: string, r: ResolvedAgent, pay: Asset, reg: RegistryReader): Promise<HireCheck> {
   if (!r.paysIn.some((p) => p.chainId === pay.chainId && p.token.toLowerCase() === pay.token.toLowerCase())) return { ok: false, reason: "chain_not_preferred" };
   if (!r.tachi || !r.tachi.registrationListed) return { ok: false, reason: "no_tachi_agent" };
+  // the asset must also be what the Tachi escrow actually takes
+  if (pay.chainId !== r.tachi.chainId || pay.token.toLowerCase() !== r.tachi.token.toLowerCase()) return { ok: false, reason: "chain_not_preferred" };
   const owner = (await reg.ownerOf(r.tachi.agentId)).toLowerCase();
   const listed = (r.accounts[r.tachi.chainId] ?? []).find((a) => a.account.toLowerCase() === owner);
   if (!listed) return { ok: false, reason: "account_not_owned_by_name" };
   if (!listed.consentValid) return { ok: false, reason: listed.reason === "consent_expired" ? "consent_expired" : "account_not_owned_by_name" };
   const uri = await reg.tokenURI(r.tachi.agentId);
   const card = uri.startsWith("data:application/json,") ? safeJson(decodeURIComponent(uri.slice("data:application/json,".length))) : undefined;
-  if (!card || card.ens !== name) return { ok: false, reason: "registry_mismatch" };
+  if (!card || typeof card.ens !== "string" || card.ens.toLowerCase() !== name.toLowerCase()) return { ok: false, reason: "registry_mismatch" };
   return { ok: true };
 }
 const safeJson = (s: string): Record<string, unknown> | undefined => {

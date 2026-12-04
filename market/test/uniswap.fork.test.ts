@@ -70,5 +70,5 @@ test("swap reverts when maxIn is below the quote", { skip }, async () => {
   const { uni } = clients();
   const q = await uni.quoteExactOut(500_000n);
   const deadline = BigInt(Math.floor(Date.now() / 1000) + 600);
-  await assert.rejects(uni.swapExactOutEthToUsdc(500_000n, q.amountIn / 2n, deadline, q));
+  await assert.rejects(uni.swapExactOutEthToUsdc(500_000n, q.amountIn / 2n, deadline, q), (e: Error) => e.name === "SwapReverted");
 });
