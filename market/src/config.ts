@@ -71,6 +71,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       api: env.MERGIT_API ?? "https://api.mergit.site",
       gateway: env.MERGIT_GATEWAY ?? "https://gateway.mergit.site",
       app: env.MERGIT_APP ?? "https://app.mergit.site",
+      appDomain: env.MERGIT_APP_DOMAIN ?? "app.mergit.site",
       category: env.MERGIT_CATEGORY ?? "bug-fix",
     },
     tiers: {
