@@ -77,7 +77,7 @@ contract JobEscrow {
         j = jobs[jobId];
         if (j.state != State.Funded) revert NotFunded();
         if (a.jobId != jobId) revert WrongJob();
-        book.checkAttestation(j.evaluator, a, evaluatorSig);
+        book.checkAttestation(j.evaluator, j.providerAgentId, a, evaluatorSig);
     }
 
     function _pay(address to, uint256 amount) internal {
@@ -91,7 +91,7 @@ contract JobEscrow {
         if (block.timestamp >= j.expiry) revert Expired();
         j.state = State.Completed;
         j.deliverable = a.tasksHash;
-        book.consume(jobId, j.providerAgentId, a.tasksHash, a.baseTxHash, proofsAbi);
+        book.consume(jobId, j.providerAgentId, j.evaluator, a.tasksHash, a.baseTxHash, proofsAbi);
         address payout = registry.payoutOf(j.providerAgentId);
         _pay(payout, j.amount);
         emit JobCompleted(jobId, a.planId, a.tasksHash, a.baseTxHash, payout);
@@ -102,7 +102,7 @@ contract JobEscrow {
         Job storage j = _open(jobId, a, evaluatorSig);
         j.state = State.Rejected;
         _pay(j.client, j.amount);
-        if (a.verdict == 2) book.recordFail(j.providerAgentId, a.baseTxHash);
+        if (a.verdict == 2) book.recordFail(j.providerAgentId, j.evaluator, a.baseTxHash);
         emit JobRejected(jobId, a.verdict, a.baseTxHash);
     }
 

@@ -30,6 +30,9 @@ contract ReceiptBook {
     error TasksHashMismatch();
     error BadReceiptSig(uint256 index);
     error ReceiptReused(uint256 index);
+    error EvaluatorNotAuthorized();
+    error AgentNotProviders(uint256 index);
+    error ZeroAddress();
 
     uint256 public constant MAX_PROOFS = 8;
     bytes32 public constant RECEIPT_TYPEHASH =
@@ -59,7 +62,9 @@ contract ReceiptBook {
     AgentRegistry public immutable registry;
     address public immutable deployer;
     address public escrow;
-    mapping(bytes32 => uint256) public settledBy; // Mergit taskId => Tachi jobId
+    /// keccak256(abi.encode(provider's owner, Mergit taskId)) => Tachi jobId. Scoped per owner, so receipts
+    /// replayed under someone else's agents cannot block this owner's settlements.
+    mapping(bytes32 => uint256) public settledBy;
 
     constructor(AgentRegistry registry_) {
         registry = registry_;
@@ -69,6 +74,7 @@ contract ReceiptBook {
     function setEscrow(address e) external {
         if (msg.sender != deployer) revert NotDeployer();
         if (escrow != address(0)) revert EscrowAlreadySet();
+        if (e == address(0)) revert ZeroAddress();
         escrow = e;
     }
 
@@ -90,8 +96,9 @@ contract ReceiptBook {
         return keccak256(abi.encodePacked("\x19\x01", domainSeparator(), sh));
     }
 
-    /// Reverts unless `sig` is `evaluator`'s signature over `a`.
-    function checkAttestation(address evaluator, Attestation calldata a, bytes calldata sig) external view {
+    /// Reverts unless `evaluator` is the one the provider's owner chose, and `sig` is its signature over `a`.
+    function checkAttestation(address evaluator, uint256 providerAgentId, Attestation calldata a, bytes calldata sig) external view {
+        if (evaluator == address(0) || evaluator != registry.evaluatorOf(providerAgentId)) revert EvaluatorNotAuthorized();
         (address s, ECDSA.RecoverError e,) = ECDSA.tryRecover(_attestationDigest(a), sig);
         if (e != ECDSA.RecoverError.NoError || s != evaluator) revert BadEvaluatorSig();
     }
@@ -106,10 +113,16 @@ contract ReceiptBook {
     }
 
     /// Verify every proof, mark its task used, and write reputation. Reverts on any bad proof.
-    function consume(uint256 jobId, uint256 providerAgentId, bytes32 tasksHash, bytes32 baseTxHash, bytes calldata proofsAbi)
-        external
-    {
+    function consume(
+        uint256 jobId,
+        uint256 providerAgentId,
+        address evaluator,
+        bytes32 tasksHash,
+        bytes32 baseTxHash,
+        bytes calldata proofsAbi
+    ) external {
         if (msg.sender != escrow) revert NotEscrow();
+        address owner = registry.ownerOf(providerAgentId);
         ReceiptProof[] memory proofs = abi.decode(proofsAbi, (ReceiptProof[]));
         uint256 n = proofs.length;
         if (n == 0 || n > MAX_PROOFS) revert BadProofCount();
@@ -117,21 +130,25 @@ contract ReceiptBook {
         for (uint256 i; i < n; i++) {
             ReceiptProof memory p = proofs[i];
             address signer = _receiptSigner(p);
+            // the receipt's agent must be one of the provider's own (same owner): a copy of a runtime key
+            // registered by someone else does not count
+            if (registry.ownerOf(p.agentId) != owner) revert AgentNotProviders(i);
             if (signer == address(0) || signer != registry.runtimeKeyOf(p.agentId)) revert BadReceiptSig(i);
-            if (settledBy[p.taskId] != 0) revert ReceiptReused(i);
-            settledBy[p.taskId] = jobId;
+            bytes32 key = keccak256(abi.encode(owner, p.taskId));
+            if (settledBy[key] != 0) revert ReceiptReused(i);
+            settledBy[key] = jobId;
             ids[i] = p.taskId;
         }
         if (keccak256(abi.encodePacked(ids)) != tasksHash) revert TasksHashMismatch();
-        registry.giveFeedback(providerAgentId, 100, "mergit-job", "pass", baseTxHash);
+        registry.giveFeedback(providerAgentId, evaluator, 100, "mergit-job", "pass", baseTxHash);
         for (uint256 i; i < n; i++) {
-            registry.giveFeedback(proofs[i].agentId, 100, "mergit-task", "pass", proofs[i].taskId);
+            registry.giveFeedback(proofs[i].agentId, evaluator, 100, "mergit-task", "pass", proofs[i].taskId);
         }
     }
 
     /// A validated failure (the evaluator attested a failing verdict) is reputation too.
-    function recordFail(uint256 providerAgentId, bytes32 baseTxHash) external {
+    function recordFail(uint256 providerAgentId, address evaluator, bytes32 baseTxHash) external {
         if (msg.sender != escrow) revert NotEscrow();
-        registry.giveFeedback(providerAgentId, 0, "mergit-job", "fail", baseTxHash);
+        registry.giveFeedback(providerAgentId, evaluator, 0, "mergit-job", "fail", baseTxHash);
     }
 }

@@ -71,6 +71,7 @@ contract GasTest is Test {
         reg.setFeedbackWriter(address(book));
         book.setEscrow(address(esc));
         uint256 prov = reg.register("p", address(this), address(0xBA11));
+        reg.setEvaluator(prov, vm.addr(evalPk));
         // 8 distinct agents: worst case, each feedback counter written from zero
         ReceiptBook.ReceiptProof[] memory ps = new ReceiptBook.ReceiptProof[](8);
         bytes32[] memory ids = new bytes32[](8);

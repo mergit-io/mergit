@@ -37,6 +37,7 @@ contract JobEscrowTest is Test {
         reg.setFeedbackWriter(address(book));
         book.setEscrow(address(esc));
         contractorId = reg.register("ens:mergit-contractor.mergit.eth", address(this), payout);
+        reg.setEvaluator(contractorId, evaluator);
         coderId = reg.register("ens:mergit-coder-1.mergit.eth", agentKey, payout);
         vm.prank(client);
         usd.faucet();
@@ -111,7 +112,7 @@ contract JobEscrowTest is Test {
         ps[0] = p;
         ReceiptBook.Attestation memory a = _att(id, 1, _tasksHash(ps));
         esc.complete(id, a, _sign(evalPk, a), abi.encode(ps));
-        assertEq(book.settledBy(p.taskId), id);
+        assertEq(book.settledBy(keccak256(abi.encode(address(this), p.taskId))), id);
     }
 
     // ---------- create ----------
@@ -336,7 +337,7 @@ contract JobEscrowTest is Test {
     // ---------- registry & token ----------
     function test_registryOnlyEscrowWritesFeedback() public {
         vm.expectRevert(AgentRegistry.NotFeedbackWriter.selector);
-        reg.giveFeedback(coderId, 100, "a", "b", bytes32(0));
+        reg.giveFeedback(coderId, address(this), 100, "a", "b", bytes32(0));
         vm.expectRevert(AgentRegistry.FeedbackWriterAlreadySet.selector);
         reg.setFeedbackWriter(address(1));
     }
@@ -353,6 +354,101 @@ contract JobEscrowTest is Test {
         reg.setUri(coderId, "y");
         vm.expectRevert(AgentRegistry.UnknownAgent.selector);
         reg.ownerOf(999);
+    }
+
+    // ---------- C1: an evaluator the provider did not choose cannot settle, burn receipts or write reputation ----------
+    address attacker = address(0xA77AC);
+
+    function _attackerJob(uint256 provider) internal returns (uint256 id) {
+        vm.startPrank(attacker);
+        usd.faucet();
+        usd.approve(address(esc), type(uint256).max);
+        id = esc.createJob(provider, attacker, 1, uint64(block.timestamp + 6 hours), "");
+        vm.stopPrank();
+    }
+
+    function test_forgedFailFeedbackAgainstOurProviderReverts() public {
+        uint256 id = _attackerJob(contractorId); // our provider, attacker as evaluator
+        ReceiptBook.Attestation memory a = _att(id, 2, bytes32(0));
+        bytes memory sig = _sign(0xA77AC, a);
+        vm.expectRevert(ReceiptBook.EvaluatorNotAuthorized.selector);
+        esc.reject(id, a, sig);
+        assertEq(reg.feedbackCount(contractorId), 0);
+    }
+
+    function test_selfEvaluatedProviderCannotUseOurAgentsReceipts() public {
+        vm.prank(attacker);
+        uint256 x = reg.register("x", attacker, attacker);
+        vm.prank(attacker);
+        reg.setEvaluator(x, vm.addr(0xA77AC));
+        uint256 id = _attackerJob(x);
+        vm.prank(attacker);
+        // re-point the job's evaluator: attacker created it with evaluator=attacker, so set evaluatorOf to match
+        reg.setEvaluator(x, attacker);
+        ReceiptBook.ReceiptProof[] memory ps = _proofs(1); // our coder's real receipts
+        ReceiptBook.Attestation memory a = _att(id, 1, _tasksHash(ps));
+        bytes memory sig = _sign(0xA77AC, a);
+        vm.expectRevert(); // either the signer or the agent binding stops it
+        esc.complete(id, a, sig, abi.encode(ps));
+    }
+
+    function test_receiptBurnUnderAnotherOwnerDoesNotBlockOurSettlement() public {
+        uint256 attackerPk = 0xBEEF;
+        address att = vm.addr(attackerPk);
+        // attacker mirrors our coder's runtime key under agents it owns, with itself as evaluator
+        vm.startPrank(att);
+        uint256 x = reg.register("x", att, att);
+        uint256 y = reg.register("copy of coder", agentKey, att);
+        reg.setEvaluator(x, att);
+        usd.faucet();
+        usd.approve(address(esc), type(uint256).max);
+        uint256 bad = esc.createJob(x, att, 1, uint64(block.timestamp + 6 hours), "");
+        vm.stopPrank();
+        ReceiptBook.ReceiptProof[] memory theirs = new ReceiptBook.ReceiptProof[](1);
+        theirs[0] = _proof(y, agentPk, keccak256(abi.encode("task", uint256(0))));
+        ReceiptBook.Attestation memory ab = _att(bad, 1, _tasksHash(theirs));
+        esc.complete(bad, ab, _sign(attackerPk, ab), abi.encode(theirs)); // settles in the attacker's own namespace
+        // our job with the same Mergit task still settles
+        uint256 id = _job();
+        ReceiptBook.ReceiptProof[] memory ours = _proofs(1);
+        ReceiptBook.Attestation memory a = _att(id, 1, _tasksHash(ours));
+        esc.complete(id, a, _sign(evalPk, a), abi.encode(ours));
+        assertEq(uint8(_state(id)), uint8(JobEscrow.State.Completed));
+    }
+
+    function test_proofAgentMustShareTheProvidersOwner() public {
+        vm.prank(attacker);
+        uint256 foreign = reg.register("foreign", agentKey, attacker); // same key, other owner
+        uint256 id = _job();
+        ReceiptBook.ReceiptProof[] memory ps = new ReceiptBook.ReceiptProof[](1);
+        ps[0] = _proof(foreign, agentPk, keccak256("t-foreign"));
+        ReceiptBook.Attestation memory a = _att(id, 1, _tasksHash(ps));
+        bytes memory sig = _sign(evalPk, a);
+        vm.expectRevert(abi.encodeWithSelector(ReceiptBook.AgentNotProviders.selector, 0));
+        esc.complete(id, a, sig, abi.encode(ps));
+    }
+
+    function test_feedbackNamesTheEvaluator() public {
+        uint256 id = _job();
+        ReceiptBook.ReceiptProof[] memory ps = _proofs(1);
+        ReceiptBook.Attestation memory a = _att(id, 1, _tasksHash(ps));
+        bytes memory sig = _sign(evalPk, a);
+        vm.expectEmit(true, true, false, false, address(reg));
+        emit AgentRegistry.NewFeedback(contractorId, evaluator, 100, "", "", bytes32(0));
+        esc.complete(id, a, sig, abi.encode(ps));
+    }
+
+    function test_onlyOwnerSetsEvaluator() public {
+        vm.prank(attacker);
+        vm.expectRevert(AgentRegistry.NotAgentOwner.selector);
+        reg.setEvaluator(contractorId, attacker);
+        assertEq(reg.evaluatorOf(contractorId), evaluator);
+    }
+
+    function test_bookRefusesZeroEscrow() public {
+        ReceiptBook b = new ReceiptBook(reg);
+        vm.expectRevert(ReceiptBook.ZeroAddress.selector);
+        b.setEscrow(address(0));
     }
 
     function test_faucetOncePerDay() public {

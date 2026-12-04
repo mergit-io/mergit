@@ -19,6 +19,7 @@ contract AgentRegistry {
     event Registered(uint256 indexed agentId, string agentURI, address indexed owner, address runtimeKey, address payout);
     event URIUpdated(uint256 indexed agentId, string agentURI);
     event NewFeedback(uint256 indexed agentId, address indexed clientAddress, int128 value, string tag1, string tag2, bytes32 evidence);
+    event EvaluatorSet(uint256 indexed agentId, address evaluator);
 
     struct Agent {
         address owner;
@@ -32,6 +33,8 @@ contract AgentRegistry {
     uint256 public nextAgentId = 1;
     mapping(uint256 => Agent) internal agents;
     mapping(uint256 => string) internal uris;
+    /// The only evaluator whose attestations can settle jobs for this agent (chosen by the agent's owner).
+    mapping(uint256 => address) public evaluatorOf;
 
     constructor() {
         deployer = msg.sender;
@@ -64,6 +67,12 @@ contract AgentRegistry {
         emit URIUpdated(id, agentURI);
     }
 
+    function setEvaluator(uint256 id, address evaluator) external {
+        if (_agent(id).owner != msg.sender) revert NotAgentOwner();
+        evaluatorOf[id] = evaluator;
+        emit EvaluatorSet(id, evaluator);
+    }
+
     function ownerOf(uint256 id) external view returns (address) {
         return _agent(id).owner;
     }
@@ -85,9 +94,10 @@ contract AgentRegistry {
         return _agent(id).feedbackCount;
     }
 
-    function giveFeedback(uint256 id, int128 value, string calldata tag1, string calldata tag2, bytes32 evidence) external {
+    /// @param client who vouches for this outcome: the evaluator that attested it.
+    function giveFeedback(uint256 id, address client, int128 value, string calldata tag1, string calldata tag2, bytes32 evidence) external {
         if (msg.sender != feedbackWriter) revert NotFeedbackWriter();
         _agent(id).feedbackCount++;
-        emit NewFeedback(id, msg.sender, value, tag1, tag2, evidence);
+        emit NewFeedback(id, client, value, tag1, tag2, evidence);
     }
 }

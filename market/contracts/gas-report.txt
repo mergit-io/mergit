@@ -1,11 +1,11 @@
 | Contract      | Runtime Size (B) | Initcode Size (B) | Runtime Margin (B) | Initcode Margin (B) |
-| AgentRegistry | 2,610            | 2,659             | 21,966             | 46,493              |
-| JobEscrow     | 3,978            | 4,230             | 20,598             | 44,922              |
-| ReceiptBook   | 3,622            | 3,794             | 20,954             | 45,358              |
+| AgentRegistry | 2,865            | 2,914             | 21,711             | 46,238              |
+| JobEscrow     | 4,024            | 4,276             | 20,552             | 44,876              |
+| ReceiptBook   | 4,053            | 4,225             | 20,523             | 44,927              |
 | TestUSD       | 2,058            | 2,875             | 22,518             | 46,277              |
-  complete(8 proofs) tx gas 573177
+  complete(8 proofs) tx gas 589122
   deploy TestUSD 588212
-  deploy AgentRegistry 671682
-  deploy ReceiptBook 869927
-  deploy JobEscrow 969912
-Tachi signet simulation (evmCall, 2026-12-04): TestUSD 555348, AgentRegistry 639121, ReceiptBook 837061, JobEscrow 936926
+  deploy AgentRegistry 726780
+  deploy ReceiptBook 963200
+  deploy JobEscrow 979804
+Tachi signet simulation (evmCall, 2026-12-04, v2): TestUSD 555348, AgentRegistry 694180, ReceiptBook 930222, JobEscrow 946859
