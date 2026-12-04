@@ -68,7 +68,7 @@ function world(o: { spec?: string; amount?: bigint; expiry?: number; sats?: bigi
           plan_uuid: "u-1",
           plan_id: PLAN_ID,
           state: w.planState,
-          tasks: [],
+          tasks: [{ index: 0 }, { index: 1 }],
           attempts: [],
           money_events: [
             { type: "verdict.recorded", task_id: T1, tx: "0xv1", payload: { verdict: w.verdicts[0] } },
@@ -115,6 +115,7 @@ test("happy path: plan, swap, fund, settle with receipt proofs; complete called 
   const j = await drive(w);
   assert.equal(j.step, "settled");
   assert.equal(j.settleTx, "0xcomplete");
+  assert.equal(j.verdict, "pass: 2/2 tasks verified");
   assert.deepEqual(w.calls.filter((c) => c.startsWith("complete")), [`complete:1:1:2:${keccak256(concatHex([T1, T2]))}`]);
   assert.ok(w.calls.includes("createPlan:tachi-1"));
   assert.ok(w.calls.includes(`approve:${JSON.stringify({ "0": ["3", "2"], "1": ["2"] })}`));
@@ -207,6 +208,7 @@ test("plan stuck (a task failed every attempt, nothing pending): abandon it, the
   const j = await drive(w, 6);
   assert.ok(w.calls.includes("abandon"));
   assert.equal(j.step, "settled");
+  assert.equal(j.verdict, "pass: 1/2 tasks verified");
   assert.deepEqual(w.calls.filter((c) => c.startsWith("complete")), [`complete:1:1:1:${keccak256(T1)}`]);
 });
 

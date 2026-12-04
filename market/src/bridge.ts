@@ -142,13 +142,13 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
   const final = fromChain(d, id, cj);
   if (final) return final;
 
-  const send = async (kind: "complete" | "reject", att: Attestation, proofs: ReceiptProof[] = []): Promise<Step> => {
+  const send = async (kind: "complete" | "reject", att: Attestation, proofs: ReceiptProof[] = [], label?: string): Promise<Step> => {
     // re-read right before sending: settle only while the job is still Funded
     const again = fromChain(d, id, await d.escrow.getJob(id));
     if (again) return again;
     const tx = kind === "complete" ? await d.escrow.complete(id, att, proofs) : await d.escrow.reject(id, att);
     const step: Step = kind === "complete" ? "settled" : "refunded";
-    d.store.setStep(id, step, { settleTx: tx, verdict: kind === "complete" ? "pass" : att.verdict === 2 ? "fail" : "declined" });
+    d.store.setStep(id, step, { settleTx: tx, verdict: kind === "complete" ? (label ?? "pass") : att.verdict === 2 ? "fail" : "declined" });
     return step;
   };
   const decline = (reason: string, planId: Hex = zeroHash) => {
@@ -264,7 +264,7 @@ async function settle(
   d: BridgeDeps,
   row: JobRow,
   plan: PlanView,
-  send: (kind: "complete" | "reject", att: Attestation, proofs?: ReceiptProof[]) => Promise<Step>,
+  send: (kind: "complete" | "reject", att: Attestation, proofs?: ReceiptProof[], label?: string) => Promise<Step>,
 ): Promise<Step> {
   const id = row.tachiJobId;
   const planId = row.planId as Hex;
@@ -283,7 +283,8 @@ async function settle(
     tasksHash: tasksHashOf(proofs.map((p) => p.taskId)),
     baseTxHash: asBytes32(released?.tx ?? passed[0].tx),
   };
-  return send("complete", att, proofs);
+  const total = plan.tasks?.length || proofs.length;
+  return send("complete", att, proofs, `pass: ${proofs.length}/${total} tasks verified`);
 }
 
 export async function health(d: Pick<BridgeDeps, "escrow" | "minSats" | "store">) {
