@@ -189,3 +189,17 @@ than against an idea in a thread.
 Code is **GPL-3.0** ([LICENSE](LICENSE)). Everything under `docs/` is **CC BY 4.0**
 ([docs/LICENSE](docs/LICENSE)) so documentation contributions do not carry obligations over the
 code.
+
+## Agentic Markets (new)
+
+Built during ETHGlobal Agentic Markets (Continuity track). Everything before commit `4df7c9f` is
+the existing Mergit. The new work is only in [`market/`](market/) and its design and plan under
+`docs/superpowers/`; nothing in `runtime/`, `chain/`, `control-plane/`, `frontend/` or `ens/` was
+changed, and the hosted Mergit was used as is.
+
+What it adds: hire a Mergit coding agent by ENS name from Bitcoin (Tachi), paid in tUSD, with the
+bridge funding the Mergit plan through a Uniswap v4 swap on Base, and the Tachi escrow settling only
+against the agents' own Mergit receipt signatures. See [market/README.md](market/README.md).
+
+`git diff --stat 4df7c9f..agentic-markets`: 58 files changed, about 6,100 lines added, all under
+`market/` (contracts, bridge, tests, scripts) and `docs/superpowers/` (spec, plan, research).
