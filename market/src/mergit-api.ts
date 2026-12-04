@@ -99,6 +99,7 @@ export function createMergitClient(o: MergitClientOptions) {
     approve: (uuid: string, agents: Record<string, string[]>) =>
       call<{ plan_id: Hex; total_budget_usdc_units: string }>("POST", `/v0/plans/${uuid}/approve`, { agents, funding: "wallet" }),
     getPlan: (uuid: string) => call<PlanView>("GET", `/v0/plans/${uuid}`),
+    abandon: (uuid: string) => call<unknown>("POST", `/v0/plans/${uuid}/abandon`, {}),
   };
 }
 export type MergitClient = ReturnType<typeof createMergitClient>;

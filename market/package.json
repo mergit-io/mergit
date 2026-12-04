@@ -11,7 +11,6 @@
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
     "bridge": "node --env-file-if-exists=.env src/bridge-main.ts",
-    "web": "node --env-file-if-exists=.env src/web.ts",
     "test:fork": "BASE_SEPOLIA_RPC=${BASE_SEPOLIA_RPC:-https://base-sepolia-rpc.publicnode.com} node --test test/*.fork.test.ts",
     "test:contracts": "forge test"
   },
