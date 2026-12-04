@@ -1,6 +1,7 @@
 // Live smoke test on Tachi signet: the client-demo key gets sats from the operator, takes tUSD
 // from the faucet, approves the escrow and creates a small-tier job for mergit-contractor.
-// Prints the job as read back from chain. Usage: node --env-file=.env scripts/smoke.ts [repo_url]
+// Prints the job as read back from chain.
+// Usage: node --env-file=.env scripts/smoke.ts [repo_url] [goal] [tier=small]
 import { TachiClient } from "@tachibtc/tachi-sdk-ts";
 import { encodeFunctionData, decodeFunctionResult, maxUint256 } from "viem";
 import type { Address, Hex } from "viem";
@@ -31,7 +32,8 @@ if ((await client.satsBalance()) < 20_000n) {
 }
 console.log("client sats", (await client.satsBalance()).toString());
 
-const amount = cfg.tiers.small.tusd;
+const tierName = process.argv[4] ?? "small";
+const amount = cfg.tiers[tierName].tusd;
 if ((await read(usd, tusd, "balanceOf", [clientKey.address])) as bigint < amount) {
   console.log("faucet", link((await client.send(usd, encodeFunctionData({ abi: tusd, functionName: "faucet" }) as Hex)).hash));
 }
@@ -39,7 +41,8 @@ if ((await read(usd, tusd, "allowance", [clientKey.address, esc])) as bigint < a
   console.log("approve", link((await client.send(usd, encodeFunctionData({ abi: tusd, functionName: "approve", args: [esc, maxUint256] }) as Hex)).hash));
 }
 const repo = process.argv[2] ?? "https://github.com/OfficialAbhinavSingh/mergit-e2e-sandbox";
-const spec = JSON.stringify({ repo_url: repo, ref: "main", goal: "Fix the failing test", tier: "small" });
+const goal = process.argv[3] ?? "Fix the failing test";
+const spec = JSON.stringify({ repo_url: repo, ref: "main", goal, tier: tierName });
 const contractor = BigInt(d.agents["mergit-contractor"].tachiAgentId);
 const expiry = BigInt(Math.floor(Date.now() / 1000) + 6 * 3600 + 15 * 60);
 const before = (await read(esc, escAbi, "nextJobId")) as bigint;

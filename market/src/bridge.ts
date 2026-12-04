@@ -73,6 +73,17 @@ export function parseSpec(raw: string, tiers: Record<string, Tier>): Spec {
 }
 
 class Decline extends Error {}
+
+const MAX_PICKS = 3;
+/** When every agent was left out only as over budget on Mergit's starting cost estimate (no recorded cost yet),
+ *  the API says "Choose one yourself or raise the budget" — the web app lets a person pick then too. Return those
+ *  agents (in the API's order, at most 3); anything else (probation, measured costs) returns []. */
+function priorOnlyPicks(t: { reason?: string; ineligible?: { agent_id: string; reason: string }[] }): string[] {
+  const ine = t.ineligible ?? [];
+  if (!ine.length || !(t.reason ?? "").includes("only the configured starting cost estimate")) return [];
+  if (!ine.every((a) => a.reason === "over budget for this task")) return [];
+  return ine.slice(0, MAX_PICKS).map((a) => a.agent_id);
+}
 const asBytes32 = (h?: string): Hex => (h && /^0x[0-9a-fA-F]{64}$/.test(h) ? (h as Hex) : zeroHash);
 export const tasksHashOf = (ids: Hex[]): Hex => keccak256(ids.length ? concatHex(ids) : "0x");
 
@@ -174,6 +185,12 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
       const agents: Record<string, string[]> = {};
       for (const t of sug.tasks) {
         if (!t.picks.length) {
+          const prior = priorOnlyPicks(t);
+          if (prior.length) {
+            d.log?.(`job ${id}: task ${t.index}: no agent fits on Mergit's cost prior alone; choosing ${prior.join(",")} as the API advises`);
+            agents[String(t.index)] = prior;
+            continue;
+          }
           await d.mergit.abandon(plan.planUuid).catch(() => undefined);
           return decline(`no Mergit agent fits task ${t.index}`, plan.planId);
         }

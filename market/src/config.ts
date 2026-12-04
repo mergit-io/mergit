@@ -75,8 +75,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       category: env.MERGIT_CATEGORY ?? "bug-fix",
     },
     tiers: {
-      small: { tusd: 1_000_000n, usdcBudget: 500_000n },
-      medium: { tusd: 2_000_000n, usdcBudget: 1_000_000n },
+      small: { tusd: 1_000_000n, usdcBudget: 1_000_000n },
+      medium: { tusd: 2_000_000n, usdcBudget: 2_000_000n },
     } as Record<string, Tier>,
     jobs: {
       minExpirySec: 6 * 3600,

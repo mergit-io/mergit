@@ -48,8 +48,8 @@ test("defaults equal the Global Constraints", () => {
   assert.equal(c.uniswap.permit2, "0x000000000022D473030F116dDEE9F6B43aC78BA3");
   assert.equal(c.uniswap.slippageBps, 100n);
   assert.equal(c.uniswap.deadlineSec, 120);
-  assert.deepEqual(c.tiers.small, { tusd: 1_000_000n, usdcBudget: 500_000n });
-  assert.deepEqual(c.tiers.medium, { tusd: 2_000_000n, usdcBudget: 1_000_000n });
+  assert.deepEqual(c.tiers.small, { tusd: 1_000_000n, usdcBudget: 1_000_000n });
+  assert.deepEqual(c.tiers.medium, { tusd: 2_000_000n, usdcBudget: 2_000_000n });
   assert.equal(c.jobs.minExpirySec, 6 * 3600);
   assert.equal(c.jobs.maxExpirySec, 72 * 3600);
   assert.equal(c.jobs.faucetAmount, 10_000_000n);

@@ -212,6 +212,35 @@ test("sats below minSats -> new jobs declined and health degraded", async () => 
   assert.equal((await health(world().deps)).status, "ok");
 });
 
+test("no picks but every agent left out only on the cost prior: bridge chooses them itself (as the API advises)", async () => {
+  const w = world();
+  w.deps.mergit.suggestions = async () => ({
+    tasks: [
+      {
+        index: 0,
+        picks: [],
+        reason: "no agent is expected to fit this budget, but that expectation is only the configured starting cost estimate, not evidence: ... Choose one yourself or raise the budget",
+        ineligible: [
+          { agent_id: "3", name: "c2", reason: "over budget for this task" },
+          { agent_id: "1", name: "c0", reason: "over budget for this task" },
+        ],
+      },
+      { index: 1, picks: [{ agent_id: "2", name: "c1" }] },
+    ],
+  } as any);
+  assert.equal((await drive(w)).step, "settled");
+  assert.ok(w.calls.includes(`approve:${JSON.stringify({ "0": ["3", "1"], "1": ["2"] })}`));
+});
+
+test("no picks because of measured costs or probation: declined, not forced", async () => {
+  const w = world();
+  w.deps.mergit.suggestions = async () => ({
+    tasks: [{ index: 0, picks: [], reason: "no agent fits the budget", ineligible: [{ agent_id: "3", name: "c2", reason: "over budget for this task" }, { agent_id: "1", name: "c0", reason: "on probation" }] }],
+  } as any);
+  assert.equal((await drive(w, 2)).step, "refunded");
+  assert.ok(w.calls.includes("reject:1:3"));
+});
+
 test("jobs for other providers are ignored", async () => {
   const w = world();
   w.job.providerAgentId = 2n;

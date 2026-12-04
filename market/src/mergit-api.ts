@@ -15,7 +15,14 @@ export type PlanView = {
   attempts?: Attempt[];
   money_events?: MoneyEvent[];
 };
-export type Suggestions = { tasks: { index: number; picks: { agent_id: string; name: string }[] }[] };
+export type Suggestions = {
+  tasks: {
+    index: number;
+    picks: { agent_id: string; name: string }[];
+    ineligible?: { agent_id: string; name: string; reason: string }[];
+    reason?: string;
+  }[];
+};
 
 export class MergitApiError extends Error {
   status: number;
