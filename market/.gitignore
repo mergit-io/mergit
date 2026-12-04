@@ -1,0 +1,10 @@
+node_modules/
+.env
+data/
+*.sqlite
+*.sqlite-*
+contracts/out/
+contracts/cache/
+cache/
+out/
+broadcast/

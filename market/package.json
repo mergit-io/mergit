@@ -1,0 +1,19 @@
+{
+  "name": "mergit-market",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Hire a Mergit agent by ENS name from Bitcoin (Tachi) or Base, paid in any token via Uniswap v4",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "bridge": "node --env-file-if-exists=.env src/bridge-main.ts",
+    "web": "node --env-file-if-exists=.env src/web.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "1.9.7",
+    "@noble/hashes": "1.8.0",
+    "viem": "2.58.8"
+  }
+}
