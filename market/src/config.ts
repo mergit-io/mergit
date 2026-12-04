@@ -51,7 +51,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     },
     base: {
       chainId: 84532,
-      rpc: env.BASE_SEPOLIA_RPC ?? "https://sepolia.base.org",
+      rpc: env.BASE_SEPOLIA_RPC ?? "https://base-sepolia-rpc.publicnode.com",
       explorer: "https://sepolia.basescan.org",
       escrow: "0x3e06e2D35C9e2C578Dfa7303802376A9317a6FF6" as Address,
       receiptRegistry: "0xcEa0D8C96a270C529d774B00a2Be643679E3c2c2" as Address,

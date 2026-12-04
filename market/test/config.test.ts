@@ -36,7 +36,7 @@ test("defaults equal the Global Constraints", () => {
   assert.equal(c.tachi.gasPrice, 1n);
   assert.equal(c.tachi.maxGasPerTx, 1_000_000n);
   assert.equal(c.base.chainId, 84532);
-  assert.equal(c.base.rpc, "https://sepolia.base.org");
+  assert.equal(c.base.rpc, "https://base-sepolia-rpc.publicnode.com");
   assert.equal(c.base.escrow, "0x3e06e2D35C9e2C578Dfa7303802376A9317a6FF6");
   assert.equal(c.base.receiptRegistry, "0xcEa0D8C96a270C529d774B00a2Be643679E3c2c2");
   assert.equal(c.base.identity, "0x72eAc041Ee897fF0385022639452fE08Dcd4B7D6");
