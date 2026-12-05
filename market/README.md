@@ -84,9 +84,13 @@ job like this one is now rejected as Fail and refunded in full (`test/bridge.tes
 | 2 | Mergit found no agent whose expected cost fit the per-task budget | [05f1e0b8…b27e](https://signet.tachibtcscan.com/tx/05f1e0b8433a8b9b36a9ecb4bb1c55032894eff5becdf58407a2f7a057cbb27e) |
 | 3 | same | [15daa381…cb2d](https://signet.tachibtcscan.com/tx/15daa381c618e003dda5a769e56f7f54ff07418335d0349318497a8c64a7cb2d) |
 
-Jobs 2 and 3 led to a fix: tier budgets now buy 1.00 and 2.00 USDC (Mergit's starting estimate
-is 0.50 USDC per task), and when every agent is excluded only on that starting estimate the
-bridge picks them itself, as Mergit's suggestions API advises.
+Jobs 2 and 3 led to a fix: tier budgets went up (Mergit's starting estimate was 0.50 USDC per
+task), and when every agent is excluded only on that starting estimate the bridge picks them
+itself, as Mergit's suggestions API advises. On 2026-12-05 two test hires on v2 (jobs 2 and 3)
+were declined and refunded the same way: Mergit's planner split their goal into 5 or 6 tasks, and
+its first task got 0.15 USDC while the cheapest agent now averages 0.17. Budgets are now 3 and 5
+USDC; drafting the same goal at 3 USDC gave every task an agent. The unspent part of a plan's
+budget comes back to the bridge.
 
 ## Contracts
 
@@ -251,7 +255,9 @@ HIRE_KEY=0x... node examples/hire.ts --name mergit-contractor.mergit.eth \
 ```
 
 Job spec: `{"repo_url": "https://github.com/<owner>/<repo>", "ref": "main", "goal": "...", "tier": "small" | "medium"}`.
-Tiers: small = 1 tUSD (1.00 USDC Mergit budget), medium = 2 tUSD (2.00 USDC). Expiry 6 to 72 hours.
+Tiers: small = 1 tUSD (3 USDC Mergit budget), medium = 2 tUSD (5 USDC). Expiry 6 to 72 hours.
+The bridge funds the difference: what a client pays on Tachi is the price, and the Mergit budget
+is the most the bridge lets the agents spend; the unspent part comes back.
 
 Optional settings for the site's Hire button: `HIRE_PASSCODE` (off when unset), `HIRE_REPOS`
 (comma-separated repositories open to demo hires) and `HIRE_MAX_PER_DAY` (default 5).
@@ -310,7 +316,7 @@ Spending controls.
 - On chain: `JobEscrow` pays only when `ReceiptBook` has verified every receipt's signer against
   the registry and the attestation comes from the provider's own evaluator; at most 8 proofs per
   settlement; a receipt cannot be used twice; anyone can refund an expired job.
-- Bridge: at most 3 jobs at once and 1 per client; fixed budgets per tier (1 or 2 USDC); swaps buy
+- Bridge: at most 3 jobs at once and 1 per client; fixed budgets per tier (3 or 5 USDC); swaps buy
   only the shortfall with `maxIn` = quote + 1% and a 120 s deadline; a swap is retried only after a
   confirmed revert; new jobs are declined when Base ETH or Tachi sats run low.
 - Site: hiring needs the passcode, only listed repositories, one job at a time and at most

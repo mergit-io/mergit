@@ -74,9 +74,13 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       appDomain: env.MERGIT_APP_DOMAIN ?? "app.mergit.site",
       category: env.MERGIT_CATEGORY ?? "bug-fix",
     },
+    // tusd is what the client escrows on Tachi; usdcBudget is the Mergit plan budget the bridge funds on Base.
+    // Mergit's planner splits a goal into 3 to 6 tasks and divides the budget unevenly, and its cheapest agent
+    // averages about 0.17 USDC a task, so budgets under ~3 USDC leave some task with no agent that fits.
+    // Unspent budget comes back to the bridge when the plan finishes.
     tiers: {
-      small: { tusd: 1_000_000n, usdcBudget: 1_000_000n },
-      medium: { tusd: 2_000_000n, usdcBudget: 2_000_000n },
+      small: { tusd: 1_000_000n, usdcBudget: 3_000_000n },
+      medium: { tusd: 2_000_000n, usdcBudget: 5_000_000n },
     } as Record<string, Tier>,
     jobs: {
       minExpirySec: 6 * 3600,

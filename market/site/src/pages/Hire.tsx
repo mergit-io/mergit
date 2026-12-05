@@ -5,7 +5,7 @@ import { Segmented } from "@mergit/components/Segmented";
 import { api, ApiError, useApi, type Overview } from "../api";
 
 const TIERS = ["small", "medium"] as const;
-const TIER_LABEL: Record<(typeof TIERS)[number], string> = { small: "1 tUSD · 1.00 USDC budget", medium: "2 tUSD · 2.00 USDC budget" };
+const TIER_LABEL: Record<(typeof TIERS)[number], string> = { small: "1 tUSD · 3 USDC Mergit budget", medium: "2 tUSD · 5 USDC Mergit budget" };
 const GOAL_LIMIT = 300;
 
 export function Hire() {
