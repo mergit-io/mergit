@@ -86,11 +86,20 @@ job like this one is now rejected as Fail and refunded in full (`test/bridge.tes
 
 Jobs 2 and 3 led to a fix: tier budgets went up (Mergit's starting estimate was 0.50 USDC per
 task), and when every agent is excluded only on that starting estimate the bridge picks them
-itself, as Mergit's suggestions API advises. On 2026-12-05 two test hires on v2 (jobs 2 and 3)
-were declined and refunded the same way: Mergit's planner split their goal into 5 or 6 tasks, and
-its first task got 0.15 USDC while the cheapest agent now averages 0.17. Budgets are now 3 and 5
-USDC; drafting the same goal at 3 USDC gave every task an agent. The unspent part of a plan's
-budget comes back to the bridge.
+itself, as Mergit's suggestions API advises.
+
+Three test hires on v2 (jobs 2 to 4, 2026-12-05) found two more problems, and each job was refunded
+in full on Tachi:
+
+- The bridge drafted Mergit plans with the idempotency key `tachi-<job id>`. Job ids restart at 1
+  on a redeployed escrow, so v2's jobs 2, 3 and 4 were handed v1's plans for jobs 2, 3 and 4. No
+  Base funds moved (v1's plans were already funded or closed), and job 4 was rejected because its
+  old plan had only 1 of 4 tasks passed. The key now names the escrow
+  (`tachi-<escrow address>-<job id>`).
+- Drafted fresh, the same goal split into 5 or 6 tasks, and at a 1 or 2 USDC budget its first task
+  got 0.15 USDC while the cheapest agent now averages 0.17, so no agent fit. Budgets are now 3 and
+  5 USDC; at 3 USDC every task had an agent. The unspent part of a plan's budget comes back to the
+  bridge.
 
 ## Contracts
 

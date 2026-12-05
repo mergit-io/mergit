@@ -46,6 +46,8 @@ export type BridgeDeps = {
   minSats: bigint;
   minRemainingSec: number;
   category: string;
+  /** Mergit idempotency-key prefix, unique per escrow: job ids restart at 1 on a redeployed escrow. */
+  planKeyPrefix: string;
   store: Store;
   escrow: EscrowPort;
   mergit: Pick<MergitClient, "createPlan" | "suggestions" | "approve" | "getPlan"> & { abandon(uuid: string): Promise<unknown> };
@@ -190,7 +192,7 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
 
     let plan;
     try {
-      plan = await d.mergit.createPlan({ goal: spec.goal, repoUrl: spec.repo_url, ref: spec.ref, budgetUnits: tier.usdcBudget, category: d.category }, `tachi-${id}`);
+      plan = await d.mergit.createPlan({ goal: spec.goal, repoUrl: spec.repo_url, ref: spec.ref, budgetUnits: tier.usdcBudget, category: d.category }, `${d.planKeyPrefix}-${id}`);
     } catch (e) {
       const status = (e as { status?: number }).status;
       if (status === 422 || status === 400) return decline(`Mergit refused the plan: ${(e as Error).message.slice(0, 200)}`);

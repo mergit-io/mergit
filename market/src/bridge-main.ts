@@ -61,6 +61,7 @@ export async function buildDeps() {
     minSats: cfg.jobs.minSats,
     minRemainingSec: cfg.jobs.minRemainingSec,
     category: cfg.mergit.category,
+    planKeyPrefix: `tachi-${d.contracts.JobEscrow.address.toLowerCase()}`,
     store,
     escrow,
     mergit,

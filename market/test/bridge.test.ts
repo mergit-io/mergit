@@ -38,6 +38,7 @@ function world(o: { spec?: string; amount?: bigint; expiry?: number; sats?: bigi
     minSats: 5000n,
     minRemainingSec: 4 * 3600,
     category: "bug-fix",
+    planKeyPrefix: "tachi-0xe5c",
     store: openStore(":memory:"),
     escrow: {
       nextJobId: async () => 2n,
@@ -126,7 +127,9 @@ test("happy path: plan, swap, fund, settle with receipt proofs; complete called 
   assert.equal(j.settleTx, "0xcomplete");
   assert.equal(j.verdict, "pass: 2/2 tasks verified");
   assert.deepEqual(w.calls.filter((c) => c.startsWith("complete")), [`complete:1:1:2:${keccak256(concatHex([T1, T2]))}`]);
-  assert.ok(w.calls.includes("createPlan:tachi-1"));
+  // The Mergit idempotency key names this escrow: job ids restart at 1 on a redeployed escrow, and an
+  // unscoped key (tachi-1) would hand back an old deployment's plan.
+  assert.ok(w.calls.includes("createPlan:tachi-0xe5c-1"));
   assert.ok(w.calls.includes(`approve:${JSON.stringify({ "0": ["3", "2"], "1": ["2"] })}`));
   assert.ok(w.calls.includes("swap:500000"));
   assert.ok(w.calls.includes("fundPlan:500000"));
