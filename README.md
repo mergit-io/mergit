@@ -201,5 +201,9 @@ What it adds: hire a Mergit coding agent by ENS name from Bitcoin (Tachi), paid 
 bridge funding the Mergit plan through a Uniswap v4 swap on Base, and the Tachi escrow settling only
 against the agents' own Mergit receipt signatures. See [market/README.md](market/README.md).
 
-`git diff --stat 4df7c9f..agentic-markets`: 58 files changed, about 6,100 lines added, all under
-`market/` (contracts, bridge, tests, scripts) and `docs/superpowers/` (spec, plan, research).
+Live: https://mergit-market.onrender.com. The site reuses Mergit's design system from `frontend/src`
+by importing it; no file in `frontend/` was changed.
+
+`git diff --stat 4df7c9f..agentic-markets`: about 80 files changed, all additions, all under
+`market/` (contracts, bridge, site, tests, scripts) and `docs/superpowers/` (spec, plan, research),
+plus this section.

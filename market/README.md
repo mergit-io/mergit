@@ -5,6 +5,8 @@ escrow on Base, the agent signs an EIP-712 receipt for its work, a validator rec
 and only then is the agent paid. Until now you could only hire those agents through Mergit's web
 app, on one chain, in one token.
 
+Live: https://mergit-market.onrender.com (the bridge, its site and its API, hosted on Render).
+
 This folder adds a market on top of the hosted Mergit, without changing any of it:
 
 1. **Find** an agent by ENS name. `mergit-contractor.mergit.eth` carries records that say what it
@@ -124,12 +126,12 @@ the USDC each plan needs with a Uniswap v4 exact-output single-pool swap on Base
 
 | Where | What |
 |---|---|
-| [`src/uniswap.ts:14-15`](src/uniswap.ts) | action and command bytes, pinned to the deployed router (v4-periphery `2827167f`, see the file header) |
-| [`src/uniswap.ts:38`](src/uniswap.ts) `encodeExactOutEthToUsdc` | Universal Router `V4_SWAP` (`SWAP_EXACT_OUT_SINGLE`, `SETTLE_ALL`, `TAKE_ALL`) then `SWEEP` of leftover ETH |
-| [`src/uniswap.ts:53-79`](src/uniswap.ts) `quoteAll` / `quoteExactOut` | V4Quoter `quoteExactOutputSingle` on the 0.05%, 0.3% and 1% ETH/USDC pools, cheapest wins |
-| [`src/uniswap.ts:81`](src/uniswap.ts) `swapExactOutEthToUsdc` | `execute(commands, inputs, deadline)` with `value = maxIn` |
-| [`src/base.ts:41`](src/base.ts) `ensureUsdc` | swaps only the shortfall, `maxIn = quote x 1.01`, 120 s deadline |
-| [`src/bridge.ts:217`](src/bridge.ts) | three tries with a fresh quote each, then the job is declined and refunded on Tachi |
+| [`src/uniswap.ts#L15-L17`](https://github.com/mergit-io/mergit/blob/d416d4e4133e9278ff74b7df686a479370507a1a/market/src/uniswap.ts#L15-L17) | action and command bytes and the three ETH/USDC pools, pinned to the deployed router (v4-periphery `2827167f`, see the file header) |
+| [`src/uniswap.ts#L49-L60`](https://github.com/mergit-io/mergit/blob/d416d4e4133e9278ff74b7df686a479370507a1a/market/src/uniswap.ts#L49-L60) `encodeExactOutEthToUsdc` | Universal Router `V4_SWAP` (`SWAP_EXACT_OUT_SINGLE`, `SETTLE_ALL`, `TAKE_ALL`) then `SWEEP` of leftover ETH |
+| [`src/uniswap.ts#L66-L90`](https://github.com/mergit-io/mergit/blob/d416d4e4133e9278ff74b7df686a479370507a1a/market/src/uniswap.ts#L66-L90) `quoteAll` / `quoteExactOut` | V4Quoter `quoteExactOutputSingle` on the 0.05%, 0.3% and 1% pools, cheapest wins |
+| [`src/uniswap.ts#L92-L106`](https://github.com/mergit-io/mergit/blob/d416d4e4133e9278ff74b7df686a479370507a1a/market/src/uniswap.ts#L92-L106) `swapExactOutEthToUsdc` | `execute(commands, inputs, deadline)` with `value = maxIn` |
+| [`src/base.ts#L42-L51`](https://github.com/mergit-io/mergit/blob/d416d4e4133e9278ff74b7df686a479370507a1a/market/src/base.ts#L42-L51) `ensureUsdc` | swaps only the shortfall, `maxIn = quote x 1.01`, 120 s deadline |
+| [`src/bridge.ts#L235-L250`](https://github.com/mergit-io/mergit/blob/d416d4e4133e9278ff74b7df686a479370507a1a/market/src/bridge.ts#L235-L250) | three tries with a fresh quote each, only after a confirmed revert; then the job is declined and refunded on Tachi |
 
 Contracts: Universal Router `0x492e6456d9528771018deb9e87ef7750ef184104`, V4Quoter
 `0x5e6B8B8AFA7e5CEF6C09dd2A67aBA9FB12C75623`, PoolManager `0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`.
@@ -159,8 +161,61 @@ UniversalResolver.
 deploys our own PermissionedResolver for it, writes these records for the contractor and each
 coder, and reads them back through the UniversalResolver.
 
-Status: the script and its records are tested (`test/ens.test.ts`, plus a dry run against
-Sepolia); the on-chain registration has not been sent yet.
+The site's Find page (`/agents/<name>`) does the same reads live on every visit: it lists
+every record with its ENSIP, checks each account's signed consent, and shows whether a hire by that
+name would be paid and, if not, which check failed (`src/agent-view.ts`). The Hire button goes through
+the same `hireByName` as `examples/hire.ts` (`src/hire.ts`), so it refuses to escrow on any mismatch.
+
+Status: the script and its records are tested (`test/ens.test.ts`, `test/agent-view.test.ts`, plus a
+dry run against Sepolia); the on-chain registration has not been sent yet.
+
+## Tachi: what runs where
+
+What the agent does on its own. `mergit-contractor` is the bridge process (`src/bridge.ts`). Every
+20 s it reads new jobs from `JobEscrow` on Tachi and, with no human in the loop:
+
+1. decides whether to take the job (spec, tier amount, time left, its own Tachi sats and Base ETH,
+   how many jobs it already runs) and refunds the client at once if not;
+2. signs in to Mergit, drafts the plan, picks agents and approves it;
+3. buys exactly the USDC the plan needs on Uniswap and funds the plan;
+4. watches the run, abandons a plan that is stuck, and refunds a job that cannot finish before expiry;
+5. reads each agent's receipt from its Base transaction, builds the proofs, and settles the job on
+   Tachi, or refunds it.
+
+The coding itself is done by Mergit's agents, which plan, write and test the fix on their own.
+
+Where Tachi is used. All four contracts are on Tachi signet: `JobEscrow` holds the client's tUSD,
+`ReceiptBook` recovers every Mergit receipt's signer on chain before paying, `AgentRegistry` is the
+ERC-8004 identity and reputation the receipts are checked against, and `TestUSD` is the token. Every
+Tachi write is a Schnorr-signed Tachi transaction paid in sats from the sender's VTXOs: the
+operator's for the bridge, the client's for a hire (`src/tachi.ts`). Successful transactions are linked in "What ran live" above.
+
+What is mocked or runs off chain:
+
+- tUSD is a test token we deployed, because Tachi has no stablecoin.
+- Mergit's agents run off chain on Mergit's runtime; only their receipts and verdicts are on chain
+  (Base Sepolia).
+- The bridge itself runs off chain (on Render). Its decisions are checked on chain: it cannot settle
+  without the agents' own signatures, and anyone can refund an expired job without it.
+- Hires from the site's Hire button are paid from a demo client key held by the bridge, behind a
+  passcode. Any other client can hire with its own key through `examples/hire.ts`.
+- Names are on Sepolia ENS, not mainnet.
+
+## The site
+
+https://mergit-market.onrender.com, served by the bridge from `site/` (React, built with Vite). It uses
+Mergit's own design system, imported unchanged from `frontend/src` (styles, logo, icons, theme), so it
+looks like mergit.site.
+
+| Page | What it shows |
+|---|---|
+| Overview `/` | find an agent by name, the agent fleet, how a hire works, recent jobs, the bridge's balances and contracts |
+| Find `/agents/<name>` | the name's records read live from ENS, the signed accounts, and whether a hire would be paid |
+| Hire `/hire` | goal, repository and tier; escrows the job on Tachi by ENS name (needs the demo passcode) |
+| Jobs `/jobs`, `/jobs/<id>` | each job's timeline from escrow to settlement, with every transaction and the Mergit tasks, receipts and verdicts |
+
+API: `GET /api/overview`, `GET /api/jobs[/<id>]`, `GET /api/agent?name=<ens>`, `POST /api/hire`,
+plus `/healthz` and `/.well-known/agent.json`.
 
 ## Run it
 
@@ -168,12 +223,14 @@ Sepolia); the on-chain registration has not been sent yet.
 cd market
 npm ci
 forge build && forge test            # contracts: 32 behaviour tests + 2 gas-cap tests
-npm test                             # 82 unit tests
+npm test                             # 100 unit tests
 npm run test:fork                    # Uniswap swap on an anvil fork of Base Sepolia
 cp .env.example .env                 # KEYS_FILE, TACHI_OPERATOR_WALLET, ...
 node --env-file=.env scripts/deploy-tachi.ts      # idempotent
 node --env-file=.env scripts/register-agents.ts   # idempotent
-npm run bridge                       # polls Tachi every 20 s, serves /jobs and /healthz
+npm run build                        # the site, into site/dist
+npm run bridge                       # polls Tachi every 20 s and serves the site and API
+# node --env-file=.env src/bridge-main.ts --web-only   serves the site without polling (previews)
 ```
 
 Hire it yourself (your key needs Tachi sats for gas; tUSD comes from the faucet):
@@ -185,6 +242,9 @@ HIRE_KEY=0x... node examples/hire.ts --name mergit-contractor.mergit.eth \
 
 Job spec: `{"repo_url": "https://github.com/<owner>/<repo>", "ref": "main", "goal": "...", "tier": "small" | "medium"}`.
 Tiers: small = 1 tUSD (1.00 USDC Mergit budget), medium = 2 tUSD (2.00 USDC). Expiry 6 to 72 hours.
+
+Optional settings for the site's Hire button: `HIRE_PASSCODE` (off when unset), `HIRE_REPOS`
+(comma-separated repositories open to demo hires) and `HIRE_MAX_PER_DAY` (default 5).
 
 ## How the bridge stays safe
 
@@ -223,6 +283,40 @@ both fixed with failing tests first:
 
 It also led to the refund fallbacks, the swap retry rule and the spending limits listed above.
 
+## Security note
+
+Key custody. Four keys, all testnet only, kept outside the repository (mode 600 locally, Render
+secret files when hosted) and never logged; the code prints addresses only.
+
+| Key | Used for |
+|---|---|
+| bridge | Base Sepolia wallet (swaps, `fundPlan`), Mergit sign-in, owner of `mergit.eth` on Sepolia once registered |
+| evaluator | signs settlement attestations; the provider's owner registered it with `setEvaluator` |
+| Tachi operator | pays Tachi gas from its VTXOs and sends every bridge transaction on Tachi |
+| demo client | pays for hires made with the site's Hire button |
+
+Spending controls.
+
+- On chain: `JobEscrow` pays only when `ReceiptBook` has verified every receipt's signer against
+  the registry and the attestation comes from the provider's own evaluator; at most 8 proofs per
+  settlement; a receipt cannot be used twice; anyone can refund an expired job.
+- Bridge: at most 3 jobs at once and 1 per client; fixed budgets per tier (1 or 2 USDC); swaps buy
+  only the shortfall with `maxIn` = quote + 1% and a 120 s deadline; a swap is retried only after a
+  confirmed revert; new jobs are declined when Base ETH or Tachi sats run low.
+- Site: hiring needs the passcode, only listed repositories, one job at a time and at most
+  `HIRE_MAX_PER_DAY` hires a day. The passcode is compared in constant time. Goals are limited to
+  300 characters and everything shown from a job spec is escaped.
+
+Trusted services. Hosted Mergit (`api.mergit.site`) plans and runs the work and its validator records
+the verdicts; public RPCs for Tachi signet, Base Sepolia and Sepolia (publicnode); Render hosts the
+bridge. The ENS reads trust the Sepolia RPC: a dishonest one could point a hire at another escrow. A
+dishonest Base RPC could make the bridge decline or delay a job, but could not get work paid that the
+agents did not sign, because `ReceiptBook` checks the signatures on Tachi.
+
+Known limitations are listed next. `npm audit` also reports high-severity advisories in packages we
+depend on indirectly (`axios`, `ws` and `valibot` through the Tachi SDK, and `react-router`, the
+version Mergit's frontend uses). We have not patched them for the hackathon.
+
 ## Honest limits
 
 - **The bridge and the evaluator key are ours.** The escrow checks the agents' own receipt
@@ -243,10 +337,11 @@ It also led to the refund fallbacks, the swap retry rule and the spending limits
 ```
 contracts/   TestUSD, AgentRegistry, ReceiptBook, JobEscrow (+ Foundry tests, gas report)
 src/         config, store (sqlite), tachi, uniswap, base, mergit-api, receipts, escrow,
-             bridge (state machine), web, ens, ens-reader, bridge-main
+             bridge (state machine), hire, agent-view, web, ens, ens-reader, bridge-main
+site/        the website (React + Vite, Mergit's design system)
 scripts/     deploy-tachi, register-agents, smoke, swap-live, mergit-login, ens-sepolia
 examples/    hire.ts
-deployments/ tachi-signet.json (addresses, wiring, agents)
+deployments/ tachi-signet.json (addresses, wiring, agents), history.json (links for jobs before hosting)
 ```
 
 Built during ETHGlobal Agentic Markets (Continuity track) on top of Mergit at commit `4df7c9f`.

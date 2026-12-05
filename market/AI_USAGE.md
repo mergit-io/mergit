@@ -21,6 +21,7 @@ Claude Code (Anthropic), run from the terminal in this repository's worktree.
   - `contracts/*.sol`, `contracts/test/*.sol`
   - `src/*.ts`, `test/*.ts`
   - `scripts/*.ts`, `examples/hire.ts`
+  - `site/` (the website, built on Mergit's existing design system)
 - **Docs:** first drafts of `README.md`, `FEEDBACK.md` and this file.
 
 `src/ensip25.ts` is copied unchanged from Mergit's existing `ens/src/ensip25.ts`.
@@ -30,7 +31,8 @@ Claude Code (Anthropic), run from the terminal in this repository's worktree.
 - Chose the event track and sponsors, and approved the design, the plan and each change of
   direction (dropping Hedera, the tier budgets, the stuck-plan rule).
 - Ran the faucets and funded the testnet wallets (Base Sepolia ETH, signet BTC), and holds the
-  keys. Keys live outside the repository (mode 600); scripts load them at run time and only addresses are ever printed.
+  keys. Set up the Render service's secret files, disk and build settings in the dashboard; the AI
+  created the service and read its logs through Render's MCP server. Keys live outside the repository (mode 600); scripts load them at run time and only addresses are ever printed.
 - Reviewed the results, the live transactions and these documents.
 
 ## How the output was checked
