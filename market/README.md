@@ -166,8 +166,18 @@ every record with its ENSIP, checks each account's signed consent, and shows whe
 name would be paid and, if not, which check failed (`src/agent-view.ts`). The Hire button goes through
 the same `hireByName` as `examples/hire.ts` (`src/hire.ts`), so it refuses to escrow on any mismatch.
 
-Status: the script and its records are tested (`test/ens.test.ts`, `test/agent-view.test.ts`, plus a
-dry run against Sepolia); the on-chain registration has not been sent yet.
+Registered on Sepolia ENSv2 on 2026-12-05 (addresses in `deployments/ens-sepolia.json`):
+
+| Step | Transaction |
+|---|---|
+| Our PermissionedResolver (`0xA0965e59a70F9E14703aFf003BEfeD8D3820c055`) | [0xddc41315…b47c](https://sepolia.etherscan.io/tx/0xddc41315517bf729d65c043fd9111677ea57260ab0cd69e88a3628f57ba6b47c) |
+| Commit, then register `mergit.eth` | [0xce551fde…9ff7](https://sepolia.etherscan.io/tx/0xce551fde3eb04ec12eef2eea11f9018032330513821a4d061080cc61c9d99ff7), [0x9e21118b…0efd](https://sepolia.etherscan.io/tx/0x9e21118b8aea11d4cd260a69ce5b1a57712dbba2d1629960a6547dc46cc70efd) |
+| Records for `mergit-contractor` | [0x7da8bd96…80d0](https://sepolia.etherscan.io/tx/0x7da8bd96f1719d36a6de34958bbc0a131c375bb570c4fa508fb29bd2621f80d0) |
+| Records for `mergit-coder-0`, `-1`, `-2` | [0x780aa7f6…186d](https://sepolia.etherscan.io/tx/0x780aa7f62e021883a3f17e127e51956ab47caffb10c8ba5d5058f0fb2026186d), [0xaddfed0e…e0d](https://sepolia.etherscan.io/tx/0xaddfed0ef3ec2b4ee62b1b1d76e9c7f8d26af2fc776b3c67bd16180455679e0d), [0xa2a87ad9…e3dc](https://sepolia.etherscan.io/tx/0xa2a87ad9764d1897f5202fa89b972613b500e0c82ffe09bdbfccea2e9634e3dc) |
+
+All four names resolve through the UniversalResolver and pass the hire check: see
+https://mergit-market.onrender.com/agents/mergit-contractor.mergit.eth. The records are tested in
+`test/ens.test.ts` and `test/agent-view.test.ts`.
 
 ## Tachi: what runs where
 

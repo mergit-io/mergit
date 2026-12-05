@@ -1,0 +1,10 @@
+{
+  "resolver": "0xA0965e59a70F9E14703aFf003BEfeD8D3820c055",
+  "recordsTx": {
+    "mergit-contractor.mergit.eth": "0x7da8bd96f1719d36a6de34958bbc0a131c375bb570c4fa508fb29bd2621f80d0",
+    "mergit-coder-0.mergit.eth": "0x780aa7f62e021883a3f17e127e51956ab47caffb10c8ba5d5058f0fb2026186d",
+    "mergit-coder-1.mergit.eth": "0xaddfed0ef3ec2b4ee62b1b1d76e9c7f8d26af2fc776b3c67bd16180455679e0d",
+    "mergit-coder-2.mergit.eth": "0xa2a87ad9764d1897f5202fa89b972613b500e0c82ffe09bdbfccea2e9634e3dc"
+  },
+  "registerTx": "0x9e21118b8aea11d4cd260a69ce5b1a57712dbba2d1629960a6547dc46cc70efd"
+}
