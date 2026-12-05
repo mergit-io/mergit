@@ -273,7 +273,9 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
 
   if (row.step === "funded" || row.step === "running") {
     const plan = await d.mergit.getPlan(planUuid);
-    if (!TERMINAL_PLAN.has(plan.state) && (plan.stuck_indexes ?? []).length > 0 && (plan.pending_dispatches ?? []).length === 0) {
+    // A dispatch Mergit has given up on (its on-chain dispatch kept reverting, e.g. TooManyOpenTasks) will not run.
+    const pending = (plan.pending_dispatches ?? []).filter((p) => (p as { state?: string }).state !== "given_up");
+    if (!TERMINAL_PLAN.has(plan.state) && (plan.stuck_indexes ?? []).length > 0 && pending.length === 0) {
       // A task failed every attempt the requester allowed and nothing is queued: the plan cannot finish.
       // Abandon it (Mergit returns the unspent escrow to the bridge) and settle on what was verified.
       d.log?.(`job ${id}: Mergit plan stuck at task(s) ${plan.stuck_indexes!.join(",")}; abandoning`);
@@ -324,10 +326,13 @@ async function settle(
   for (const e of verdicts) latest.set(e.task_id ?? String(e.index), e);
   const total = plan.tasks?.length || latest.size;
   const failed = [...latest.values()].find((e) => e.payload?.verdict !== "pass");
-  if (failed || latest.size < total || passed.length === 0) {
+  if (failed) {
     d.store.setStep(id, row.step, { lastError: `not every task passed: ${[...latest.values()].filter((e) => e.payload?.verdict === "pass").length}/${total}` });
-    return send("reject", { jobId: id, verdict: VERDICT.Fail, planId, tasksHash: zeroHash, baseTxHash: asBytes32((failed ?? verdicts[0])?.tx) });
+    return send("reject", { jobId: id, verdict: VERDICT.Fail, planId, tasksHash: zeroHash, baseTxHash: asBytes32(failed.tx) });
   }
+  // Every verdict is a pass but some task never got one: Mergit did not run it (it gave up dispatching, or the
+  // plan was stopped). That is not the provider's outcome, so the client is refunded as Declined, not Fail.
+  if (latest.size < total) return refund(`Mergit ran ${latest.size} of ${total} tasks; the rest never ran`);
   if (Number((await d.escrow.getJob(id)).expiry) - d.now() < EXPIRY_GUARD_SEC) return refund("settlement did not land before the job's expiry");
   let proofs: ReceiptProof[];
   try {

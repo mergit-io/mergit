@@ -263,6 +263,29 @@ test("plan stuck but a retry is still pending: keep waiting", async () => {
   assert.ok(!w.calls.includes("abandon"));
 });
 
+test("stuck on a dispatch Mergit has given up on (e.g. TooManyOpenTasks): abandon now; a task that never ran is refunded as Declined, not Fail", async () => {
+  const w = world({ planState: "running" });
+  const get = w.deps.mergit.getPlan;
+  w.deps.mergit.getPlan = async (u) => {
+    const p: any = await get(u);
+    return {
+      ...p,
+      stuck_indexes: [1],
+      pending_dispatches: [{ index: 1, attempt: 1, agent_id: "1", state: "given_up", last_error: "TX_REVERTED: TooManyOpenTasks" }],
+      money_events: p.money_events.filter((e: any) => e.task_id === T1),
+    };
+  };
+  w.deps.mergit.abandon = async () => {
+    w.calls.push("abandon");
+    w.planState = "abandoned";
+  };
+  const j = await drive(w, 6);
+  assert.ok(w.calls.includes("abandon"));
+  assert.equal(j.step, "refunded");
+  assert.ok(w.calls.includes("reject:1:3"));
+  assert.ok(!w.calls.includes("reject:1:2"));
+});
+
 test("plan still running: keep polling, no settlement", async () => {
   const w = world({ planState: "running" });
   const j = await drive(w, 4);

@@ -104,6 +104,14 @@ in full on Tachi:
   on the plan's other tasks, as Mergit's suggestions API advises. Agents left out for any other
   reason (probation, for example) are never picked.
 
+Jobs 6 and 7 then ran through the swap, the funding and the agents. Job 6's agents passed 3 of 6
+tasks and failed one three times, so it was rejected as Fail and refunded in full. Job 7 stopped
+after 2 of 5 tasks: Mergit's StakeVault keeps the operator's stake for every passed task open
+until it is released, and with 5 open tasks it refused the next dispatch (`TooManyOpenTasks`), so
+Mergit gave that task up. The bridge used to wait on a given-up dispatch until the job's expiry; it
+now abandons the plan at once, and a task Mergit never ran is refunded as Declined, not counted as
+the provider's failure.
+
 ## Contracts
 
 **Tachi signet** (chain id `1413695561`, `0x54434849`), explorer `https://signet.tachibtcscan.com`, current deployment (v2):
