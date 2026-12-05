@@ -15,7 +15,7 @@
 import { keccak256, concatHex, zeroHash } from "viem";
 import type { Address, Hex } from "viem";
 import type { Store, JobRow, Step } from "./store.ts";
-import type { MergitClient, PlanView } from "./mergit-api.ts";
+import type { MergitClient, MoneyEvent, PlanView } from "./mergit-api.ts";
 import type { ReceiptProof } from "./receipts.ts";
 import type { Tier } from "./config.ts";
 
@@ -303,10 +303,16 @@ async function settle(
     d.store.setStep(id, row.step, { lastError: `declined: ${reason}` });
     return send("reject", { jobId: id, verdict: VERDICT.Declined, planId, tasksHash: zeroHash, baseTxHash: zeroHash });
   };
-  if (passed.length === 0) {
-    // A validator verdict of fail is the provider's outcome; a plan that ended with no verdict at all is not.
-    if (verdicts.length === 0) return refund("Mergit recorded no verdict");
-    return send("reject", { jobId: id, verdict: VERDICT.Fail, planId, tasksHash: zeroHash, baseTxHash: asBytes32(verdicts[0]?.tx) });
+  if (verdicts.length === 0) return refund("Mergit recorded no verdict");
+  // The provider is paid only when every planned task's latest verdict is pass (a task that failed and then
+  // passed on a retry counts as passed). Anything less is the provider's outcome: reject as Fail, full refund.
+  const latest = new Map<string, MoneyEvent>();
+  for (const e of verdicts) latest.set(e.task_id ?? String(e.index), e);
+  const total = plan.tasks?.length || latest.size;
+  const failed = [...latest.values()].find((e) => e.payload?.verdict !== "pass");
+  if (failed || latest.size < total || passed.length === 0) {
+    d.store.setStep(id, row.step, { lastError: `not every task passed: ${[...latest.values()].filter((e) => e.payload?.verdict === "pass").length}/${total}` });
+    return send("reject", { jobId: id, verdict: VERDICT.Fail, planId, tasksHash: zeroHash, baseTxHash: asBytes32((failed ?? verdicts[0])?.tx) });
   }
   if (Number((await d.escrow.getJob(id)).expiry) - d.now() < EXPIRY_GUARD_SEC) return refund("settlement did not land before the job's expiry");
   let proofs: ReceiptProof[];
@@ -316,7 +322,7 @@ async function settle(
     if ((e as Error).name === "PermanentProofError") return refund((e as Error).message.slice(0, 200));
     throw e; // transient (RPC): retry next tick
   }
-  if (proofs.length === 0) return refund("no Mergit receipt could be proven");
+  if (proofs.length < total) return refund(`only ${proofs.length} of ${total} Mergit receipts could be proven`);
   const released = ev.find((e) => e.type === "task.released" && e.tx);
   const att: Attestation = {
     jobId: id,
@@ -325,7 +331,6 @@ async function settle(
     tasksHash: tasksHashOf(proofs.map((p) => p.taskId)),
     baseTxHash: asBytes32(released?.tx ?? passed[0].tx),
   };
-  const total = plan.tasks?.length || proofs.length;
   try {
     return await send("complete", att, proofs, `pass: ${proofs.length}/${total} tasks verified`);
   } catch (e) {

@@ -206,7 +206,7 @@ test("zero passed tasks -> reject(Fail)", async () => {
   assert.ok(w.calls.includes("reject:1:2"));
 });
 
-test("plan stuck (a task failed every attempt, nothing pending): abandon it, then settle on the verified tasks", async () => {
+test("plan stuck (a task failed every attempt, nothing pending): abandon it; partial work is not paid -> reject(Fail)", async () => {
   const w = world({ planState: "running", verdicts: ["pass", "fail"] });
   const get = w.deps.mergit.getPlan;
   w.deps.mergit.getPlan = async (u) => ({ ...(await get(u)), stuck_indexes: [1], pending_dispatches: [] }) as any;
@@ -216,9 +216,39 @@ test("plan stuck (a task failed every attempt, nothing pending): abandon it, the
   };
   const j = await drive(w, 6);
   assert.ok(w.calls.includes("abandon"));
+  assert.equal(j.step, "refunded");
+  assert.ok(w.calls.includes("reject:1:2"));
+  assert.equal(w.calls.filter((c) => c.startsWith("complete")).length, 0);
+});
+
+test("one task passed, the other failed (plan done): the provider is not paid -> reject(Fail)", async () => {
+  const w = world({ verdicts: ["pass", "fail"] });
+  const j = await drive(w);
+  assert.equal(j.step, "refunded");
+  assert.ok(w.calls.includes("reject:1:2"));
+  assert.equal(w.calls.filter((c) => c.startsWith("complete")).length, 0);
+});
+
+test("a task that failed once and then passed on retry counts as passed", async () => {
+  const w = world({ verdicts: ["pass", "pass"] });
+  const get = w.deps.mergit.getPlan;
+  w.deps.mergit.getPlan = async (u) => {
+    const p: any = await get(u);
+    return { ...p, money_events: [{ type: "verdict.recorded", task_id: T2, tx: "0xv0", payload: { verdict: "fail" } }, ...p.money_events] };
+  };
+  const j = await drive(w);
   assert.equal(j.step, "settled");
-  assert.equal(j.verdict, "pass: 1/2 tasks verified");
-  assert.deepEqual(w.calls.filter((c) => c.startsWith("complete")), [`complete:1:1:1:${keccak256(T1)}`]);
+  assert.equal(j.verdict, "pass: 2/2 tasks verified");
+});
+
+test("every task passed but a receipt cannot be proven: refund as Declined, not a partial payout", async () => {
+  const w = world({ verdicts: ["pass", "pass"] });
+  const all = w.deps.proofs;
+  w.deps.proofs = async (plan) => (await all(plan)).slice(0, 1);
+  const j = await drive(w);
+  assert.equal(j.step, "refunded");
+  assert.ok(w.calls.includes("reject:1:3"));
+  assert.equal(w.calls.filter((c) => c.startsWith("complete")).length, 0);
 });
 
 test("plan stuck but a retry is still pending: keep waiting", async () => {

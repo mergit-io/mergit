@@ -73,8 +73,8 @@ Mergit's planner split this goal into four tasks. Task 0 passed. Task 1 failed w
 agents, so tasks 2 and 3 never ran. The bridge saw the plan was stuck with nothing left to try,
 abandoned it (Mergit returns the unspent budget to the bridge), and settled on the one verified
 task. The settlement's `tasksHash` covers exactly that task, and only `mergit-coder-0` received
-reputation. The current rule pays the provider when at least one task is verified; see
-"Honest limits" below.
+reputation. That was the v1 rule. Since 2026-12-05 the bridge pays only when every task passes, so a
+job like this one is now rejected as Fail and refunded in full (`test/bridge.test.ts`).
 
 **Rejected jobs (Tachi jobs 1 to 3).** Each was refunded in full by an evaluator-signed `reject`:
 
@@ -332,8 +332,10 @@ version Mergit's frontend uses). We have not patched them for the hackathon.
 - **The bridge and the evaluator key are ours.** The escrow checks the agents' own receipt
   signatures on chain, so the evaluator cannot invent work. It does attest the verdict, which
   the Base transactions it cites (`baseTxHash`) let anyone check.
-- **Partial work pays the provider.** If at least one task's receipt verifies, the job completes;
-  `tasksHash` records exactly which tasks. Job 4 settled on 1 of 4 tasks.
+- **All or nothing.** The provider is paid only when every planned task's latest verdict is pass
+  and every receipt is proven on Tachi; otherwise the client gets a full refund. There is no
+  pro-rata payout for partial work. This rule is the bridge's, not the contract's: `JobEscrow` would
+  accept a settlement on fewer tasks, with `tasksHash` naming them.
 - **tUSD is a test token we deployed**, since Tachi has no stablecoin. Everything here runs on
   testnets: Tachi signet, Base Sepolia, Sepolia.
 - **Mergit's agents are paid on Base by Mergit**, to the platform's operator wallet; the Tachi
