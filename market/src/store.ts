@@ -20,6 +20,7 @@ export type JobRow = NewJob & {
   lastError?: string;
   updatedAt: number;
 };
+export type Hire = { tachiJobId: bigint; createTx: string; name: string; createdAt: number };
 export type Patch = Partial<Pick<JobRow, "planUuid" | "planId" | "budgetUnits" | "swapTx" | "fundTx" | "settleTx" | "verdict" | "attempts" | "lastError">>;
 
 const BIG = new Set(["tachiJobId", "provider", "amount", "expiry", "budgetUnits"]);
@@ -45,6 +46,13 @@ export function openStore(path: string) {
     o.updatedAt = Number(o.updatedAt);
     return o as JobRow;
   };
+
+  // Jobs this bridge's own site escrowed (the Hire button). The bridge learns of every job from the chain; this
+  // only remembers the createJob tx and when, so the site can show it at once and limit how often it hires.
+  db.exec(`CREATE TABLE IF NOT EXISTS hires (tachiJobId TEXT PRIMARY KEY, createTx TEXT NOT NULL, name TEXT NOT NULL, createdAt INTEGER NOT NULL)`);
+  const hireIns = db.prepare(`INSERT INTO hires (tachiJobId, createTx, name, createdAt) VALUES (?, ?, ?, ?) ON CONFLICT(tachiJobId) DO NOTHING`);
+  const hireGet = db.prepare(`SELECT * FROM hires WHERE tachiJobId = ?`);
+  const hireAll = db.prepare(`SELECT * FROM hires WHERE createdAt >= ? ORDER BY createdAt`);
 
   const ins = db.prepare(`INSERT INTO jobs (tachiJobId, client, provider, amount, tier, spec, expiry, updatedAt)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(tachiJobId) DO NOTHING`);
@@ -77,6 +85,16 @@ export function openStore(path: string) {
     },
     allJobs(): JobRow[] {
       return (all.all() as Record<string, unknown>[]).map((r) => decode(r)!);
+    },
+    recordHire(id: bigint, createTx: string, name: string, at = Date.now()): void {
+      hireIns.run(id.toString(), createTx, name, at);
+    },
+    hire(id: bigint): Hire | undefined {
+      const r = hireGet.get(id.toString()) as Record<string, unknown> | undefined;
+      return r ? { tachiJobId: BigInt(r.tachiJobId as string), createTx: r.createTx as string, name: r.name as string, createdAt: Number(r.createdAt) } : undefined;
+    },
+    hiresSince(ms: number): Hire[] {
+      return (hireAll.all(ms) as Record<string, unknown>[]).map((r) => ({ tachiJobId: BigInt(r.tachiJobId as string), createTx: r.createTx as string, name: r.name as string, createdAt: Number(r.createdAt) }));
     },
     isTerminal: (s: Step) => TERMINAL.has(s),
     close: () => db.close(),

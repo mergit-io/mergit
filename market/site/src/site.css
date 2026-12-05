@@ -1,0 +1,244 @@
+/* Layout for the market pages only. Colours, type, cards, buttons and badges all come from Mergit's own stylesheets
+   (frontend/src/styles), so this file only places things and uses the same tokens. */
+
+.mk-narrow {
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto;
+}
+.mk-wrap {
+  flex-wrap: wrap;
+}
+.mk-search .input {
+  height: 44px;
+}
+.mk-loading {
+  padding: 12px 0;
+}
+.mk-pill {
+  padding: 5px 12px 5px 5px;
+}
+.mk-sub {
+  margin-top: 8px;
+}
+.mk-card-head {
+  padding-bottom: 12px;
+}
+.mk-row {
+  cursor: pointer;
+}
+.mk-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.mk-fact {
+  overflow-wrap: anywhere;
+}
+.mk-nowrap {
+  white-space: nowrap;
+}
+.mk-break {
+  word-break: break-all;
+}
+.mk-pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+}
+.mk-title {
+  max-width: 820px;
+}
+
+/* How it works: four cards in a row. */
+.mk-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.mk-ring {
+  width: 36px;
+  height: 36px;
+  background: var(--surface);
+  color: var(--ink2);
+}
+
+/* Main column and a side column, like the dashboard's overview. */
+.mk-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 16px;
+  align-items: start;
+}
+.mk-split.even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Hire check on an agent. */
+.mk-check.ok .mk-ring {
+  box-shadow: var(--verified-ring);
+}
+.mk-checks {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  padding-top: 4px;
+}
+.mk-checks li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink2);
+}
+.mk-checks li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+.mk-checks li.ok::before {
+  background: var(--mint);
+}
+.mk-checks li.bad::before {
+  background: var(--red);
+}
+
+/* Job timeline: a vertical version of the proof screen's settlement steps. */
+.mk-timeline {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+.mk-tl {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 22px;
+}
+.mk-tl:last-child {
+  padding-bottom: 0;
+}
+.mk-tl::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 24px;
+  bottom: 2px;
+  width: 2px;
+  background: var(--border);
+}
+.mk-tl.ok::before {
+  background: var(--settle-line);
+}
+.mk-tl:last-child::before {
+  display: none;
+}
+.mk-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--sunken);
+  color: var(--ink3);
+  border: 1px solid var(--border);
+}
+.mk-tl.ok .mk-dot {
+  background: var(--mint-wash);
+  color: var(--mint);
+  border-color: transparent;
+}
+.mk-tl.run .mk-dot {
+  background: var(--azure-wash);
+  color: var(--azure);
+  border-color: transparent;
+}
+.mk-tl.bad .mk-dot {
+  background: var(--red-wash);
+  color: var(--red);
+  border-color: transparent;
+}
+.mk-tl.skip .mk-dot,
+.mk-tl.wait .mk-dot {
+  background: var(--soft);
+}
+.mk-tl.wait .strong,
+.mk-tl.skip .strong {
+  color: var(--ink3);
+}
+.mk-task {
+  align-items: flex-start;
+}
+
+/* Hire form: extra controls in the new-run composer's tool row. */
+.mk-tool select,
+.mk-tool input {
+  font-family: "DM Mono", monospace;
+  font-size: 13px;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  outline: none;
+}
+.mk-tool .mk-wide {
+  width: 240px;
+}
+.mk-tool .mk-mid {
+  width: 110px;
+}
+.mk-select {
+  max-width: 260px;
+  cursor: pointer;
+}
+.mk-tools-2 {
+  border-top: 1px solid var(--border);
+}
+.mk-howto {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.mk-howto li {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink2);
+}
+
+@media (max-width: 1100px) {
+  .mk-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mk-split,
+  .mk-split.even {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .mk-steps,
+  .mk-checks,
+  .mk-howto {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mk-tool .mk-wide,
+  .mk-tool .mk-mid,
+  .mk-select {
+    width: 100%;
+    max-width: none;
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "note": "Links for jobs on the current (v2) escrow that ran before the hosted bridge's store existed. The bridge's own store always takes precedence. Same transactions as the README's 'What ran live'.",
+  "jobs": {
+    "1": {
+      "createTx": "4ef4fc887018ec5e1e223ee332bc68f280509893b26b9f2fad05b6a283afa528",
+      "fundTx": "0x646f097b9eddc6b0c687253082993f89af3aa14085042e164ec7bd70a3172b74",
+      "planUuid": "54bcd4d1-b536-4af1-ad11-1052428b9e0b",
+      "settleTx": "eba5ba3248b04e563181f42389efffefaa9865182db079841021f6c91adf240b"
+    }
+  }
+}

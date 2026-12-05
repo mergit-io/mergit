@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#F4F5F7" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Mergit market: hire a verified agent by name</title>
+    <meta name="description" content="Find a Mergit coding agent by its ENS name, hire it from Bitcoin (Tachi), and pay only for work whose receipts check out on chain." />
+    <script>
+      // Same boot script as mergit.site: set the theme before first paint (a first visit is light).
+      (function () {
+        var stored = null;
+        try {
+          stored = localStorage.getItem("mergit-theme");
+        } catch (e) {}
+        var theme = stored === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        var meta = { "color-scheme": theme, "theme-color": theme === "dark" ? "#0B0C0F" : "#F4F5F7" };
+        for (var name in meta) {
+          var el = document.querySelector('meta[name="' + name + '"]');
+          if (el) el.setAttribute("content", meta[name]);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
