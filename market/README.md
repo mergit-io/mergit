@@ -88,7 +88,7 @@ Jobs 2 and 3 led to a fix: tier budgets went up (Mergit's starting estimate was 
 task), and when every agent is excluded only on that starting estimate the bridge picks them
 itself, as Mergit's suggestions API advises.
 
-Three test hires on v2 (jobs 2 to 4, 2026-12-05) found two more problems, and each job was refunded
+Four test hires on v2 (jobs 2 to 5, 2026-12-05) found two more problems, and each job was refunded
 in full on Tachi:
 
 - The bridge drafted Mergit plans with the idempotency key `tachi-<job id>`. Job ids restart at 1
@@ -98,8 +98,11 @@ in full on Tachi:
   (`tachi-<escrow address>-<job id>`).
 - Drafted fresh, the same goal split into 5 or 6 tasks, and at a 1 or 2 USDC budget its first task
   got 0.15 USDC while the cheapest agent now averages 0.17, so no agent fit. Budgets are now 3 and
-  5 USDC; at 3 USDC every task had an agent. The unspent part of a plan's budget comes back to the
-  bridge.
+  5 USDC, and the unspent part of a plan's budget comes back to the bridge. The planner splits
+  unevenly even then (job 5 hit it again at 3 USDC), so when every agent is left out of a task for
+  budget alone, the bridge now picks them itself, cheapest first by the cost Mergit reports for them
+  on the plan's other tasks, as Mergit's suggestions API advises. Agents left out for any other
+  reason (probation, for example) are never picked.
 
 ## Contracts
 

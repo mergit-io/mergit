@@ -88,11 +88,21 @@ const MAX_PICKS = 3;
 /** When every agent was left out only as over budget on Mergit's starting cost estimate (no recorded cost yet),
  *  the API says "Choose one yourself or raise the budget" — the web app lets a person pick then too. Return those
  *  agents (in the API's order, at most 3); anything else (probation, measured costs) returns []. */
-function priorOnlyPicks(t: { reason?: string; ineligible?: { agent_id: string; reason: string }[] }): string[] {
-  const ine = t.ineligible ?? [];
-  if (!ine.length || !(t.reason ?? "").includes("only the configured starting cost estimate")) return [];
-  if (!ine.every((a) => a.reason === "over budget for this task")) return [];
-  return ine.slice(0, MAX_PICKS).map((a) => a.agent_id);
+/**
+ * Mergit's suggestions leave a task with no picks when every agent's expected cost is above that task's slice of
+ * the budget, and advise "choose one yourself or raise the budget". The planner splits a budget unevenly (an
+ * analysis task can get 0.15 USDC while the cheapest agent averages 0.17), so the bridge chooses: only agents left
+ * out for budget alone (never one on probation or excluded for any other reason), cheapest first by the cost
+ * Mergit itself reports for them on the plan's other tasks.
+ */
+function overBudgetPicks(t: { ineligible?: { agent_id: string; reason: string }[] }, cost: Map<string, number>): string[] {
+  const ids = (t.ineligible ?? []).filter((a) => a.reason === "over budget for this task").map((a) => a.agent_id);
+  const known = (id: string) => cost.get(id) ?? Number.POSITIVE_INFINITY;
+  return ids
+    .map((id, i) => ({ id, i }))
+    .sort((a, b) => known(a.id) - known(b.id) || a.i - b.i)
+    .slice(0, MAX_PICKS)
+    .map((x) => x.id);
 }
 const asBytes32 = (h?: string): Hex => (h && /^0x[0-9a-fA-F]{64}$/.test(h) ? (h as Hex) : zeroHash);
 export const tasksHashOf = (ids: Hex[]): Hex => keccak256(ids.length ? concatHex(ids) : "0x");
@@ -202,12 +212,14 @@ async function advance(d: BridgeDeps, row: JobRow): Promise<Step> {
     if (plan.view.state === "draft") {
       const sug = await d.mergit.suggestions(plan.planUuid);
       const agents: Record<string, string[]> = {};
+      const cost = new Map<string, number>();
+      for (const t of sug.tasks) for (const p of t.picks) if (typeof p.assumed_cost_micros === "number") cost.set(p.agent_id, Math.min(cost.get(p.agent_id) ?? Infinity, p.assumed_cost_micros));
       for (const t of sug.tasks) {
         if (!t.picks.length) {
-          const prior = priorOnlyPicks(t);
-          if (prior.length) {
-            d.log?.(`job ${id}: task ${t.index}: no agent fits on Mergit's cost prior alone; choosing ${prior.join(",")} as the API advises`);
-            agents[String(t.index)] = prior;
+          const chosen = overBudgetPicks(t, cost);
+          if (chosen.length) {
+            d.log?.(`job ${id}: task ${t.index}: every agent is over this task's budget; choosing ${chosen.join(",")} as the API advises`);
+            agents[String(t.index)] = chosen;
             continue;
           }
           await d.mergit.abandon(plan.planUuid).catch(() => undefined);

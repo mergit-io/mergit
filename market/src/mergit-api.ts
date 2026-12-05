@@ -20,7 +20,7 @@ export type PlanView = {
 export type Suggestions = {
   tasks: {
     index: number;
-    picks: { agent_id: string; name: string }[];
+    picks: { agent_id: string; name: string; assumed_cost_micros?: number }[];
     ineligible?: { agent_id: string; name: string; reason: string }[];
     reason?: string;
   }[];

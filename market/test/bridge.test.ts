@@ -299,13 +299,34 @@ test("no picks but every agent left out only on the cost prior: bridge chooses t
   assert.ok(w.calls.includes(`approve:${JSON.stringify({ "0": ["3", "1"], "1": ["2"] })}`));
 });
 
-test("no picks because of measured costs or probation: declined, not forced", async () => {
+test("no picks and no agent left out only for budget (e.g. all on probation): declined, not forced", async () => {
   const w = world();
   w.deps.mergit.suggestions = async () => ({
-    tasks: [{ index: 0, picks: [], reason: "no agent fits the budget", ineligible: [{ agent_id: "3", name: "c2", reason: "over budget for this task" }, { agent_id: "1", name: "c0", reason: "on probation" }] }],
+    tasks: [{ index: 0, picks: [], reason: "no agent fits", ineligible: [{ agent_id: "3", name: "c2", reason: "on probation" }, { agent_id: "1", name: "c0", reason: "on probation" }] }],
   } as any);
   assert.equal((await drive(w, 2)).step, "refunded");
   assert.ok(w.calls.includes("reject:1:3"));
+});
+
+test("a task too small for every agent's measured cost: the bridge picks those agents itself, cheapest first, never one on probation", async () => {
+  const w = world();
+  w.deps.mergit.suggestions = async () => ({
+    tasks: [
+      {
+        index: 0,
+        picks: [],
+        reason: "no agent is expected to fit this budget; choose one yourself or raise the budget",
+        ineligible: [
+          { agent_id: "3", name: "c2", reason: "over budget for this task" },
+          { agent_id: "2", name: "c1", reason: "on probation" },
+          { agent_id: "1", name: "c0", reason: "over budget for this task" },
+        ],
+      },
+      { index: 1, picks: [{ agent_id: "1", name: "c0", assumed_cost_micros: 170000 }, { agent_id: "3", name: "c2", assumed_cost_micros: 250000 }] },
+    ],
+  } as any);
+  assert.equal((await drive(w)).step, "settled");
+  assert.ok(w.calls.includes(`approve:${JSON.stringify({ "0": ["1", "3"], "1": ["1", "3"] })}`));
 });
 
 test("C2: a job naming another evaluator is ignored (the bridge could never settle it)", async () => {
