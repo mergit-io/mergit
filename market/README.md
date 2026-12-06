@@ -112,6 +112,19 @@ Mergit gave that task up. The bridge used to wait on a given-up dispatch until t
 now abandons the plan at once, and a task Mergit never ran is refunded as Declined, not counted as
 the provider's failure.
 
+The stakes job 7 hit were never released because Mergit's keeper had stopped calling
+`Escrow.finalize`. Finalize is permissionless once a passed task's challenge window has run, so on
+2026-12-06 the bridge called it for the five open tasks (for example
+[0x4dabad1f…68d0](https://sepolia.basescan.org/tx/0x4dabad1fffd93eb39900db767dce7bb6c2cbf5c76faab9043a0efd6fec0968d0)),
+and the operator's open tasks went from 5 to 0.
+
+Jobs 8 and 9 (2026-12-06) were swapped and funded, but hosted Mergit never
+dispatched their first task: its gateway did not send `lockTask`, and Mergit gave the dispatch up
+after ten minutes. No agent ran. The bridge abandoned each plan and refunded both jobs in full as
+Declined ([job 8](https://signet.tachibtcscan.com/tx/f91c7c37774880cbf3fad5244bc0bae38f578e6d710b9d1de40362ed547accdc),
+[job 9](https://signet.tachibtcscan.com/tx/be86865d1d074f4a6cd43a8e691a71fe0012cd957f057f74ed5f5514c4046812)),
+which is the path meant for an outage on Mergit's side.
+
 ## Contracts
 
 **Tachi signet** (chain id `1413695561`, `0x54434849`), explorer `https://signet.tachibtcscan.com`, current deployment (v2):
